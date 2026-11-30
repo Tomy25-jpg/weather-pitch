@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weather Lookup</title>
+<style>
+:root{--bg:#eef3ee;--card:#fff;--text:#16241a;--muted:#5d6f62;--line:#d9e2da;--accent:#1f7a3f;--b:#2f6fd0;--g:#1f7a3f;--y:#a87400;--r:#d92d20;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1611;--card:#16211a;--text:#e6efe8;--muted:#92a597;--line:#26362b;--accent:#4cc27a;--b:#6aa0ff;--g:#4cc27a;--y:#e0b13a;--r:#ff6b5e}}
+:root[data-theme="dark"]{--bg:#0e1611;--card:#16211a;--text:#e6efe8;--muted:#92a597;--line:#26362b;--accent:#4cc27a;--b:#6aa0ff;--g:#4cc27a;--y:#e0b13a;--r:#ff6b5e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:18px 14px 50px}
+h1{font-size:22px;margin:0 0 12px}
+form{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+input,select{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);width:100%}
+.wide{grid-column:1/-1}
+button{font:inherit;padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer;font-weight:600}
+button.alt{background:transparent;color:var(--accent);border:1px solid var(--accent);padding:6px 10px;font-weight:500}
+#status{margin:12px 0;color:var(--muted)}#status.err{color:var(--r)}
+#mode{display:inline-block;font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-top:10px}
+#mode.demo{border-color:var(--y);color:var(--y)}
+.place{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.place h2{margin:0 0 4px;font-size:18px}.meta{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.alts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+h3{margin:20px 0 8px;font-size:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h4{margin:0 0 4px;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.cat{margin:12px 0 2px;font-size:12px;font-weight:700;color:var(--accent)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.row>span:first-child{color:var(--muted)}
+.def{display:block;font-size:11px;opacity:.85;line-height:1.3}
+.val{text-align:right;font-weight:500;overflow-wrap:anywhere}
+.tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;border:1px solid currentColor}
+.b{color:var(--b)}.g{color:var(--g)}.y{color:var(--y)}.r{color:var(--r)}
+.comps{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.comp{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.compass text{fill:var(--muted);font-size:9px;font-weight:600}.compass circle{fill:none;stroke:var(--line);stroke-width:2}.compass polygon{fill:var(--accent)}
+.credit{font-size:12px;color:var(--muted);margin-top:28px;text-align:center}
+.opts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px;align-items:start}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:8px 10px;font-size:13px;color:var(--muted);display:grid;gap:6px}
+fieldset label{display:flex;align-items:center;gap:6px;color:var(--text)}
+fieldset input[type=radio]{width:auto}
+.picwrap{margin:8px 0}.picwrap canvas{max-width:100%;height:auto;border-radius:8px;display:block;cursor:crosshair}
+#dia{max-width:100%;height:auto;border-radius:8px;display:block}
+#hint{color:var(--y);font-size:13px;margin-left:10px}
+#pstatus{margin:10px 0;color:var(--muted)}#pstatus.err{color:var(--r)}
+#sumList{padding-left:20px;font-size:14px;line-height:1.5}#sumList li{margin-bottom:8px}
+label.loc{position:relative}
+.sug{position:absolute;left:0;right:0;top:100%;z-index:30;margin:2px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.sug li{padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px;color:var(--text)}
+.sug li.hd{cursor:default;font-size:12px;color:var(--muted);padding:4px 10px}
+.sug li:not(.hd):hover{background:var(--bg)}
+.sug small{display:block;color:var(--muted);font-size:12px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--muted);font-size:14px;margin-top:10px}
+.drop.over{border-color:var(--accent);background:rgba(76,194,122,.08);color:var(--text)}
+.drop button{margin:0 4px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.tools{margin:0 0 10px}
+.charts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:6px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.chart h4{margin:0 0 4px;font-size:14px}
+.lg{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-bottom:2px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.chart svg{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:10px}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 6px}
+.tile{background:var(--bg);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.tile span{font-size:11px;color:var(--muted)}
+.tile b{font-size:19px;font-weight:650}
+.tile small{font-size:11px;color:var(--muted)}
+.tile .tag{margin:0;align-self:flex-start}
+details.grp{border-top:1px solid var(--line);margin-top:6px}
+details.grp summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--accent);padding:8px 0 4px;list-style:none}
+details.grp summary::-webkit-details-marker{display:none}
+details.grp summary:before{content:"▸ "}
+details.grp[open] summary:before{content:"▾ "}
+</style>
+</head>
+<body>
+<main>
+<h1>Weather Lookup</h1>
+<form id="form">
+<label class="wide loc">Location (start typing, then pick the right one)<input id="loc" type="text" value="Gosford, Australia" autocomplete="off" required><ul class="sug" id="sug" hidden></ul></label>
+<label>Date<input id="date" type="date" required><small id="dayName" class="meta"></small></label>
+<label>Start time (local to the location)<input id="time" type="time" required></label>
+<label>Duration<select id="dur"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3" selected>3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label>
+<label>Detail<select id="view"><option value="hourly">Hourly</option><option value="m15">Every 15 minutes</option></select></label>
+<button class="wide" type="submit">Get weather</button>
+</form>
+<span id="mode" hidden></span>
+<div id="status"></div>
+<div id="out"></div>
+<section class="place" id="pitchPanel" style="margin-top:22px">
+<h2>Pitch orientation &amp; wind</h2>
+<p class="meta">Uses the Location, Date, Start time and Duration above. Nothing is calculated or drawn until you press Process.</p>
+<div class="drop" id="drop">1. Add a satellite photo of the pitch (north at the top): drag and drop it here, press Ctrl+V (Cmd+V on Mac) to paste, <button type="button" class="alt" id="choose">choose a file</button> or <button type="button" class="alt" id="pasteBtn">paste from clipboard</button><input id="img" type="file" accept="image/*" hidden></div>
+<div id="picBox" hidden><p class="meta" id="markMsg"></p><div class="picwrap"><canvas id="pic"></canvas></div><button type="button" class="alt" id="resetMarks">Reset goal marks</button></div>
+<div id="optBox" hidden>
+<div class="opts">
+<fieldset><legend>Bench side</legend><label><input type="radio" name="bench" value="one" checked>Benches on one side</label><label><input type="radio" name="bench" value="both">Benches on both sides</label><div id="sideWrap"><select id="side"></select></div></fieldset>
+<fieldset><legend>Team labels (optional)</legend><input id="la" value="Goal A" aria-label="Goal A end label"><input id="lb" value="Goal B" aria-label="Goal B end label"></fieldset>
+<fieldset><legend>Wind units</legend><select id="wu"><option>km/h</option><option>m/s</option><option>knots</option><option>mph</option></select></fieldset>
+</div>
+<div style="margin-top:12px"><button type="button" id="go">Process</button><span id="hint" hidden>Press Process to update</span></div>
+</div>
+<div id="pstatus"></div>
+<div id="result" hidden><canvas id="dia"></canvas><ol id="sumList"></ol><div class="btns"><button type="button" class="alt" id="anim">Pause animation</button><button type="button" class="alt" id="dl">Download PNG (for PDF reports)</button><button type="button" class="alt" id="gif">Download GIF (for slides)</button><button type="button" class="alt" id="vid">Download video (MP4/WebM)</button></div></div>
+</section>
+<div class="credit">Weather data by Open-Meteo.com (free API, non-commercial use)</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const HF="temperature_2m,apparent_temperature,dew_point_2m,freezing_level_height,relative_humidity_2m,vapour_pressure_deficit,surface_pressure,precipitation_probability,precipitation,rain,showers,snowfall,snow_depth,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,uv_index,sunshine_duration,is_day";
+const HA="temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,vapour_pressure_deficit,surface_pressure,precipitation,rain,snowfall,snow_depth,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,sunshine_duration,is_day";
+const M15=["temperature_2m","relative_humidity_2m","dew_point_2m","apparent_temperature","precipitation","rain","snowfall","snowfall_height","freezing_level_height","sunshine_duration","weather_code","wind_speed_10m","wind_direction_10m","wind_gusts_10m","visibility","lightning_potential","is_day"].join(",");
+const GROUPS=[["Temperature",["temperature_2m","apparent_temperature","dew_point_2m","freezing_level_height"]],["Humidity & pressure",["relative_humidity_2m","vapour_pressure_deficit","surface_pressure"]],["Precipitation",["precipitation_probability","precipitation","rain","showers","snowfall","snowfall_height","snow_depth"]],["Wind",["wind_speed_10m","wind_gusts_10m"]],["Sky, visibility & storms",["cloud_cover","cloud_cover_low","cloud_cover_mid","cloud_cover_high","visibility","lightning_potential"]],["Sun & UV",["is_day","uv_index","sunshine_duration"]]];
+const WMO={0:"Clear sky",1:"Mainly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Rime fog",51:"Light drizzle",53:"Drizzle",55:"Heavy drizzle",56:"Freezing drizzle",57:"Heavy freezing drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Heavy freezing rain",71:"Light snow",73:"Snow",75:"Heavy snow",77:"Snow grains",80:"Light showers",81:"Showers",82:"Violent showers",85:"Snow showers",86:"Heavy snow showers",95:"Thunderstorm",96:"Thunderstorm, hail",99:"Thunderstorm, heavy hail"};
+const DAYI={0:"☀️",1:"🌤️",2:"⛅",3:"☁️",45:"🌫️",48:"🌫️",51:"🌦️",53:"🌦️",55:"🌧️",56:"🌧️",57:"🌧️",61:"🌦️",63:"🌧️",65:"🌧️",66:"🌧️",67:"🌧️",71:"🌨️",73:"🌨️",75:"❄️",77:"❄️",80:"🌦️",81:"🌧️",82:"⛈️",85:"🌨️",86:"🌨️",95:"⛈️",96:"⛈️",99:"⛈️"};
+const icon=(c,day)=>day?(DAYI[c]||"❔"):(c<=1?"🌙":c===2?"☁️":(DAYI[c]||"🌙"));
+const LB={temperature_2m:"Temperature (2 m)",apparent_temperature:"Feels like",dew_point_2m:"Dew point (2 m)",freezing_level_height:"Freezing level height",relative_humidity_2m:"Humidity (2 m)",vapour_pressure_deficit:"Vapour pressure deficit",surface_pressure:"Surface pressure",precipitation_probability:"Rain chance",precipitation:"Precipitation",snowfall_height:"Snowfall height",snow_depth:"Snow depth",wind_speed_10m:"Wind speed (10 m)",wind_gusts_10m:"Wind gusts (10 m)",is_day:"Day or night",cloud_cover_low:"Cloud low",cloud_cover_mid:"Cloud mid",cloud_cover_high:"Cloud high",lightning_potential:"Lightning potential (LPI)",uv_index:"UV index",sunshine_duration:"Sunshine duration"};
+const DEF={dew_point_2m:"Temperature at which air gets saturated. Higher = muggier.",apparent_temperature:"What it feels like once wind and humidity are included.",freezing_level_height:"Altitude where the air is 0°C. Lower = colder air overhead.",vapour_pressure_deficit:"How strongly the air pulls moisture from skin and plants.",surface_pressure:"Air pressure at ground level (drops with altitude).",snowfall_height:"Lowest altitude where precipitation falls as snow.",lightning_potential:"Lightning risk index. Higher = more likely.",uv_index:"Sunburn strength of the sun.",sunshine_duration:"Time of direct sun during the period.",precipitation:"Rain, showers and snow combined.",precipitation_probability:"Chance of measurable rain."};
+const base=k=>k.replace(/_instant$/,"");
+const label=k=>{const b=base(k),l=LB[b]||(b.charAt(0).toUpperCase()+b.slice(1).replace(/_/g," "));return k!==b?l+" (instant)":l};
+const defOf=k=>k!==base(k)?(DEF[base(k)]||"")+" Value at this moment, not averaged.":(DEF[k]||"");
+const CP=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const heat=v=>v<0?["Freezing","b"]:v<8?["Cold","b"]:v<15?["Cool","b"]:v<22?["Mild","g"]:v<28?["Warm","g"]:v<33?["Hot","y"]:v<40?["Very hot","r"]:["Extreme heat","r"];
+const wind=v=>v<6?["Calm","g"]:v<20?["Light","g"]:v<39?["Moderate","y"]:v<62?["Strong","r"]:v<89?["Gale","r"]:["Storm","r"];
+const R={
+ temperature_2m:heat,apparent_temperature:heat,
+ dew_point_2m:v=>v<5?["Very dry","b"]:v<10?["Dry","b"]:v<16?["Comfortable","g"]:v<18?["Slightly humid","y"]:v<21?["Humid","y"]:["Oppressive","r"],
+ freezing_level_height:v=>v<500?["Very low","b"]:v<1500?["Low","b"]:v<3000?["Moderate","g"]:["High","y"],
+ relative_humidity_2m:v=>v<30?["Very dry","r"]:v<40?["Dry","y"]:v<60?["Comfortable","g"]:v<75?["Humid","y"]:["Very humid","r"],
+ vapour_pressure_deficit:v=>v<0.4?["Damp air","b"]:v<1.2?["Comfortable","g"]:v<2?["Drying","y"]:["Very drying","r"],
+ surface_pressure:v=>v<1000?["Low: unsettled","y"]:v<1020?["Normal","g"]:["High: settled","b"],
+ precipitation_probability:v=>v<20?["Unlikely","g"]:v<50?["Possible","y"]:v<80?["Likely","r"]:["Very likely","r"],
+ precipitation:v=>v<=0?["None","g"]:v<0.5?["Drizzle","b"]:v<2.5?["Light","b"]:v<7.6?["Moderate","y"]:v<50?["Heavy","r"]:["Violent","r"],
+ wind_speed_10m:wind,wind_gusts_10m:wind,
+ cloud_cover:v=>v<15?["Clear","g"]:v<40?["Mostly sunny","g"]:v<70?["Partly cloudy","b"]:v<90?["Mostly cloudy","b"]:["Overcast","b"],
+ visibility:v=>v<1000?["Fog","r"]:v<4000?["Poor","r"]:v<10000?["Moderate","y"]:v<20000?["Good","g"]:["Excellent","g"],
+ lightning_potential:v=>v<=0?["None","g"]:v<2?["Low","y"]:v<6?["Moderate","r"]:["High","r"],
+ uv_index:v=>v<3?["Low","g"]:v<6?["Moderate","y"]:v<8?["High","y"]:v<11?["Very high","r"]:["Extreme","r"]
+};
+function fmt(k,v,u){
+ if(v===null||v===undefined)return"n/a";
+ if(k==="is_day")return v?"☀️ Day":"🌙 Night";
+ if(k==="sunshine_duration")return Math.round(v/60)+" min";
+ const n=Math.abs(v)>=100?Math.round(v):Math.round(v*100)/100;
+ return n+(u?" "+u:"");
+}
+const pad=n=>String(n).padStart(2,"0");
+const t12=s=>{const h=+s.slice(11,13);return(h%12||12)+":"+s.slice(14,16)+" "+(h<12?"AM":"PM")};
+function status(m,e){const s=$("status");s.textContent=m;s.className=e?"err":""}
+function mode(demo){const m=$("mode");m.hidden=false;m.className=demo?"demo":"";m.textContent=demo?"DEMO data: this preview can't reach Open-Meteo. The deployed app uses live data.":"LIVE data from Open-Meteo"}
+function addDays(s,n){const d=new Date(s+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function compass(deg){
+ return '<svg class="compass" width="70" height="70" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><text x="32" y="9" text-anchor="middle">N</text><text x="32" y="60" text-anchor="middle">S</text><text x="6" y="35" text-anchor="middle">W</text><text x="58" y="35" text-anchor="middle">E</text><g transform="rotate('+((deg+180)%360)+' 32 32)"><polygon points="32,12 38,36 32,31 26,36"/></g></svg>';
+}
+async function geocode(name){
+ try{
+  const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name="+encodeURIComponent(name));
+  if(!r.ok)throw new Error("Location search failed ("+r.status+")");
+  return{list:(await r.json()).results||[],demo:false};
+ }catch(e){
+  if(e instanceof TypeError)return{list:[{id:0,name:name.split(",")[0].trim(),country:"Demo location",latitude:-33.43,longitude:151.34}],demo:true};
+  throw e;
+ }
+}
+function gen(days,step,keys){
+ const o={time:[]};keys.forEach(k=>o[k]=[]);
+ const sun=x=>Math.max(0,Math.sin((x-6)/12*Math.PI)),w=x=>Math.sin((x-9)/24*2*Math.PI),st=x=>x>16&&x<20;
+ const F={temperature_2m:x=>+(19+5*w(x)).toFixed(1),apparent_temperature:x=>+(18+6*w(x)).toFixed(1),dew_point_2m:x=>+(13+1.5*w(x)).toFixed(1),relative_humidity_2m:x=>Math.round(65-30*w(x)),surface_pressure:x=>+(1015-x*0.05).toFixed(1),precipitation_probability:x=>st(x)?35:10,precipitation:x=>st(x)?0.4:0,rain:x=>st(x)?0.4:0,snowfall:()=>0,snowfall_height:()=>2400,freezing_level_height:()=>3100,weather_code:x=>st(x)?61:x>10?2:1,cloud_cover:x=>st(x)?85:35,visibility:()=>24140,wind_speed_10m:x=>+(11+8*sun(x)).toFixed(1),wind_direction_10m:x=>(80+x*9)%360,wind_gusts_10m:x=>+(20+14*sun(x)).toFixed(1),lightning_potential:x=>st(x)?2:0,uv_index:x=>+(9*sun(x)).toFixed(1),is_day:x=>sun(x)>0?1:0,sunshine_duration:x=>Math.round(step*60*sun(x))};
+ days.forEach(d=>{for(let m=0;m<1440;m+=step){const x=m/60;o.time.push(d+"T"+pad(Math.floor(x))+":"+pad(m%60));keys.forEach(k=>o[k].push(F[k](x)))}});
+ return o;
+}
+function demoWx(place,date,endDate){
+ const days=endDate===date?[date]:[date,endDate];
+ const hk="temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,surface_pressure,precipitation_probability,precipitation,rain,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,is_day,sunshine_duration".split(",");
+ const U={temperature_2m:"°C",apparent_temperature:"°C",dew_point_2m:"°C",relative_humidity_2m:"%",surface_pressure:"hPa",precipitation_probability:"%",precipitation:"mm",rain:"mm",snowfall:"cm",snowfall_height:"m",freezing_level_height:"m",cloud_cover:"%",visibility:"m",wind_speed_10m:"km/h",wind_gusts_10m:"km/h",wind_direction_10m:"°",lightning_potential:"J/kg",sunshine_duration:"s"};
+ return{latitude:place.latitude,longitude:place.longitude,elevation:12,timezone:"Australia/Sydney",timezone_abbreviation:"AEDT",_source:"Sample data",hourly:gen(days,60,hk),hourly_units:U,minutely_15:gen(days,15,M15.split(",")),minutely_15_units:U};
+}
+async function getWeather(place,date,time,hours,view,forceDemo){
+ const sm=+time.slice(0,2)*60+ +time.slice(3,5);
+ const endDate=addDays(date,Math.floor((sm+hours*60)/1440));
+ if(forceDemo)return{wx:demoWx(place,date,endDate),demo:true};
+ const today=new Date();today.setHours(0,0,0,0);
+ const diff=Math.round((new Date(date+"T00:00:00")-today)/86400000);
+ if(diff>15)throw new Error("Open-Meteo forecasts only reach about 16 days ahead. Pick an earlier date.");
+ const arch=diff<-90;
+ if(arch&&view==="m15")throw new Error("15-minute data only covers the last ~3 months and the forecast. Use Hourly for older dates.");
+ const p=new URLSearchParams({latitude:place.latitude,longitude:place.longitude,timezone:"auto",start_date:date,end_date:endDate});
+ if(view==="m15")p.set("minutely_15",M15);else p.set("hourly",arch?HA:HF);
+ try{
+  const r=await fetch((arch?"https://archive-api.open-meteo.com/v1/archive":"https://api.open-meteo.com/v1/forecast")+"?"+p);
+  const j=await r.json();
+  if(!r.ok||j.error)throw new Error(j.reason||"Weather request failed ("+r.status+")");
+  j._source=arch?"Historical archive":"Forecast / recent data";return{wx:j,demo:false};
+ }catch(e){
+  if(e instanceof TypeError)return{wx:demoWx(place,date,endDate),demo:true};
+  throw e;
+ }
+}
+function rowHtml(k,v,u){
+ const rt=R[base(k)]&&v!==null&&v!==undefined?R[base(k)](v):null,d=defOf(k);
+ return '<div class="row"><span>'+label(k)+(d?'<small class="def">'+d+'</small>':'')+'</span><span class="val">'+fmt(k,v,u)+(rt?'<span class="tag '+rt[1]+'">'+rt[0]+'</span>':'')+'</span></div>';
+}
+function render(place,wx,date,time,hours,view){
+ const data=view==="m15"?wx.minutely_15:wx.hourly,units=view==="m15"?wx.minutely_15_units:wx.hourly_units;
+ if(!data)throw new Error("No data returned for that detail level.");
+ const sm=+time.slice(0,2)*60+ +time.slice(3,5),t0=Date.parse(date+"T00:00:00Z"),idx=[];
+ data.time.forEach((t,i)=>{const m=(Date.parse(t+":00Z")-t0)/60000;if(m>=sm&&m<=sm+hours*60)idx.push(i)});
+ const pl=[place.name,place.admin1,place.country].filter(Boolean).join(", ");
+ let html='<div class="place"><h2>'+pl+'</h2><div class="meta">'+wx.latitude.toFixed(3)+", "+wx.longitude.toFixed(3)+" · elevation "+Math.round(wx.elevation)+" m · "+wx.timezone+" ("+wx.timezone_abbreviation+") · "+wx._source+'</div><div class="alts" id="alts"></div></div>';
+ html+=charts(data,units,idx);html+="<h3>"+(view==="m15"?"Every 15 minutes":"Hourly")+" · "+dayLabel(date)+" · from "+t12(date+"T"+time)+" for "+hours+"h</h3><div class='tools'><button type='button' class='alt' id='expAll'>Expand all details</button></div><div class='grid'>"+(idx.length?idx.map(i=>slotCard(data,units,i)).join(""):"<p>No data for that time.</p>")+"</div>";
+ $("out").innerHTML=html;
+}
+let alts=[],demoGeo=false;
+async function run(place){
+ const date=$("date").value,time=$("time").value,hours=+$("dur").value,view=$("view").value;
+ status("Loading weather…");
+ try{
+  const res=await getWeather(place,date,time,hours,view,demoGeo);
+  render(place,res.wx,date,time,hours,view);mode(res.demo);status("");
+  const box=$("alts");
+  alts.filter(a=>a.id!==place.id).forEach(a=>{const b=document.createElement("button");b.type="button";b.className="alt";b.textContent=[a.name,a.admin1,a.country_code].filter(Boolean).join(", ");b.onclick=()=>run(a);box.appendChild(b)});
+  if(box.children.length)box.insertAdjacentHTML("afterbegin",'<span class="meta">Not the right place?</span>');
+ }catch(e){status(e.message,true);$("out").innerHTML=""}
+}
+$("form").addEventListener("submit",async ev=>{
+ ev.preventDefault();status("Finding location…");$("out").innerHTML="";
+ try{
+  const g=await resolvePlace();alts=g.list;demoGeo=g.demo;
+  if(!alts.length){status("No location found. Try adding the country, e.g. “Gosford, Australia”.",true);return}
+  run(alts[0]);
+ }catch(e){status(e.message,true)}
+});
+const n=new Date();$("date").value=n.getFullYear()+"-"+pad(n.getMonth()+1)+"-"+pad(n.getDate());$("time").value="19:00";
+const PITCH_B64="iVBORw0KGgoAAAANSUhEUgAAB4AAAAQ4BAMAAAAa/dxwAAAAGFBMVEX////t7e3KysqKiopUVFQ1NTUjIyMaGhrbYppKAAAhqklEQVR42u3dy24kWWLf4X+QZXupyOQsDGiTlwK0LZINCzC80HS39pZteO1HMGwD8wwCfHkCQw8gC/BWcF9mK6vJqrXQzMy9h5kBezfdzPAik9XVmtY0i0xGZBx+30LdPariJSJ+ec6JS2b1q3ycPw/wXD62xxObDIZLwCBgQMCAgEHAgIABAQM/4dVj/tI//ndJkv/9Lknyb2ub8Ujd/fck/+yNDXGs/u7XSXLy+SRJvvuLrgKuRkmybXZj+NR+OFbf/7C3OEbTXydJu9tFv+14Ct3uAh7bDfA4u3jaTS9r4KWA4Umq3fKzl4Dbxe5HMIOGpwW8bnoIeLv58EcAHj0C9xHwYrWbQU/sBnhkwLPdYLjsPuDt9e6fZtDwaPsrBDfdB3y1G4BPnMOCxwe8m8Devus64N/sB+DRGzsBHut0PwRfNZ0G3N58tf+Gc/sAHm+/BL297jLgu6ur/arbbVjwFLPJfkh822HA2/t+77898KQ59PrqusOA7yfsJ2bQ8CQX+3/eXv26uzXw+/H/jR0AT3F239D6becBG4DhiarLJ/31JwU8NwDDoYbgzgM+vbD14alD8LyngKvLia0PT/WkM0lPCHh2btvDk53M6z4CHr+ubXt4uvm0h4DHr9/Y8nCIVfDFpPOAx/Nf2vBwEL94/CT61eP+2nzmDDQcymV73XQY8MnFSL9wuEn0Zb7qMODTy9o2h8M5mVePeyT4cSOwfuGgxqN6/yY3H9miTQfHMIt+/WcRMLywubdNAAIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYBAwIGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYBAwIGBAwICAQcCAgAEBAwIGAQMCBgQMAgYEDAgYEDAIGBAwIGBAwCBgQMCAgEHAgIABAQMCBgEDAgYEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgYEDAIGBAwICAAQGDgAEBAwIGAQMCBgQMCBgEDAgYEDAIGBAwIGBAwCBgQMDAc3llE/DCtM1x/lzfCRh+3u3XR/rCImD4eZvFS59Cf/eXx/nLnH3q6MQa+Gdtj/Ql7P/Zn7wwzkKDgIHBTKFh4EZH+DM96vKWgHmJ5vXx/Ux3XwsYHjT6zifH93P9trOAT98c4W65SmoHJ9bADwj48ggXEFd2JgJ+kOoITwG09iUvkMtIIGBAwICAQcCAgAEBAwIGAQMCBgQMAgYEDAgYEDAIGBAwIGBAwCBgQMCAgEHAgIABAQMCBgEDAgYEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgYEDAIGBAwICAAQGDgAEBAwIGAQMCBgQMCBgEDAgYEDAgYBAwIGBAwCBgQMCAgAEBg4ABAQMCBgEDAgYEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYEDAIGBAwIGAQMCBgQMCBgEDAgYEDAgIBBwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYEDAIGBAwIGB4WV7ZBKXabNpNktxd16ORzSFgBuRmuWmb/b8mVT0aX9goAmYQbpeLZvPDSJxkndHVbHxu0wiYY585r2/e/tT/nHW+uZyaSws42S4e/merqY3cofVmcf0P/z//13w2sj863R/Nw//s950F/N1fPvzP/qP/YC92d7gs14vfe8TcLGbrsYS783/+pyk0D9QuFuvVz/2Zm+X5ZlbbWNbAHFu/V4vljxYvdfUHyyTjP2jaD4bl7dV4c6lgAXNctl+tP+i3mo6qOu0yyaxO22w+WIyt076e2GAC5ojcXv+w+q1m9WhUTZPvv0xyepmsm82mff8H1ptm45KSgDke315vmvf5zn7n1qvxOJvNbHnT3K+WN5tPbTQBcyz9fvlDvvPpT65wR6PMzu+H6Xa9iYJfbMD/5N8/8A/+uQ3cid/c91vN5r9nblyd/en7mXb7TfVLG+7ZnST51QP/7G//mxH4RWpv7vsdzT/7mT979vnV9e4uy/Zv24vaxjOFpvd+r5oHDL/3o/An0/0g3F5FwQKm736vblZJkvHo8kH3WJ1dVrsLTtur1gVhAdOvm8Wu39n4oTWOP7uqFkmyXVTOZAmYPt1d727fmM8e/sBv9cmovk6SdcZvbEIB05vtl/t+5x91Z8a8zq7gb+qJjThk3hNr4Avgt/t17UfeWXX/F273J8AQMD0sgHcP/5599tGPCI4/2RV885WtKGD6sR8/z/7NIx7xHf/peZK0P/n+HQiY5+/3m1WSnH1eP+ZvV5+fJ8n2SsECpgfbq3dJMr6cPHLf764bWwYLmD4s3ibJyfzRTwaeXUySZH1tWwqY7hfASVJdPOFejNfzOj+cykbAdKa9XiXJfP6UL3JxkSTbG5NoAdOtm0WSnD12AXy/DD5PkoVJtIDp1Pa6SXLytH7vv0C7fx4CAdONq2WS6vLJb211dlknWV/ZogKmO7fXSXKITyybT5PE7RwCpsMJ9DdNkpNP6qd/qeqzSZL2S5NoAfepfVG77eZdkmr+5hBf6/SiTnLnPJaA+7a+bl7IALybQB/oafzXu0m0IVjAfS8Mr17IXYFXTZKTQ70fzm4SvXUeS8C9D8Ev44Lm3aJJqtnBPmXwZFYnWb+Tg4D7LvhFnE29XiUZH+4N6arLaZL1jRwE3HvBV+Uv5e4WSar55IBHwUWdZGEIFvARrIOL32c3qyTjg3462dnUKljAx+Hbr0sfgL9OUr2uD/k1q0/rJLeGYAH3qUqSlD6JvmqSjP/ksF/01TRJawgWcJ/G0+T+Imm5A/AySfX60F/20zov5ET0dpmkEfAx/jKfTZO0Zc8EF6skh7kH60dD8CzJdlF+v7fXRf2SZa2Bzy7qJJuSr4dsl7m/cHtYF5Mkt6vy+y1riVXYSaz5RZJ2XfBhuFgmOdw9HB+sP2ZJNqUPwe395yML+Cjtbk8q+DBsdzdh1c+x6Sb7L1+ym9J+wdIuI51d1EUfhutl7k/WHXwIHt1//XLdFXezfHHXgedlL+VumqSa18/xpauLOmmLPoXfflHcgVFcwNVnSVLqBc3t2yTV+fN88bM6hZ/G+vZdBHzsXr1JUupprJsmyWFvwvpwCE7ZQ/DufYiqqYCP2kX2F1sKnAIukpycP9eXn0+SlHv+oF2sklSzNwI+ameTJGVeCr5bJZlNnu1gmCW5e1dqwOtFksw+MYU+8l9plmRT5GH4tkmq+fN9/Ys6yW3RA/DZIR/DFPCzmNVJuy7wF9sukoyf8QA8mWZ/r2apW6+anUfAR248LfRS8Lp5tmtIO7srSYVeCt7dRH4RAR+7appkU+A4smye+xzquNTJy/70+rPcwybg55hDbzdlzgGf7xTW+/MHZc6h71ZJfnEeAR+/02mS8u6HXq+S6ux5v8d5Xeo1uC+TVJ9GwEMwTYn3ciySVG+e+bWvLvK1bz8An00EPJg5dNuUNoNe7n+zZz1/MEuZ97EtmqS6jICHMYeeFHgydb163ovARc+h22We9wqcgA8+hy5tIrhIcvLsh+DppMg59HZZ4inocgOeJdkWNofuYgZ9P4cucwY9i4CH8mtNkm1ZK7m7VTeH4KxOtu9KnEE/7xU4AR864JS1klsnOXnTzfmDlLYI3m6SahwBD8a4uIng9X5l0Mnyo7SHuZar0p4DLj3gWV1YwNtVV4u4WV3c8iPrlHkOutyAqzppS1rJrZvkpO5k002Kuwa3XSaZR8ADCniUpKTboRdJpp2MISfjlHYhabvavS4JeDgBT5O2oIC3y+7Owkzr0m7GWmZ/ck7AgzEqaxG8bfazio42XVtUwIt0dAJQwAc9Cgt6JnjZJKOOxpCTUWEPBW9XpZ6DLjjgk1FJzzPsbuWtu1t+ZN0UFHDTxU2oAj7sUViXtAhuN13eCTirk01BAa/3MzIBD8k0BS2C2+b5HwX+wWld1tOY7/aHg4CHtggu5iBcNruby7p78StoEdwWex9l0QGfpKCzWOskZ919u/OUdDv0tunqHhgBH/I3K2ge2G6STDp+8Stm+rJpujuDL+CDzgO3bSEBr7p5Eun9UTEp6XHqZZJRBDzAgEtZBG+bbvdUNSnpVo6Sl8AlB1zQ3dCd30k0Szm3Q283xd4IXXbAJynmTEznk8BRyrkG1zblXgUuO+C6lLNY7arrO4lKWgRvBDxQk6SMk1h32d1Z1uEiuC7nceplktMIeHjqUkaRttk949dhwOMUcwaw7frVT8AHMk2yKuEXeZtO78O633ZlfNL3tuNr6AI+6O9WxCjSdPcs8L1RXcr6o23KfRSp8IBLuY7UbrqfBFZ1KfdiNaukioAHqKrLuBayTfenUatRKbdytCn23ThKDziFTAP7uJBZjUpZf6xT8I2U5Y/AJQS8bHqYBNalPFFY9jms8gMuYBrY9HEv77SQV780RZ/DKnsKXchp6HUfFzKruowbUdum6HNY5a+Bhx/wtuljEniSMqYv7ar8a6XFKuNETD8341eFvKvnNuW+H9aLCHj467hNP5PAuox39Wx3v4qAB2lSwoXgTTq/kTL7YauAgAu/ilR2wFURI3DTzyFYxvQlq4Lf0K78EbiIPbft5w0lTuoiTuE3KVvxI/Dgb+htm/4CLuBu6KbohwlLD7gq4CW4twuZdQmnobdNyW/H8SKm0IM/BnsMePhKPwldeMBVAedh+hyBh/+GJqXfiGUEPnqb9PQ4XBHXkdqUfRWp8IBHJYzAfU0Ci7iTvNmfCRHwMEfgeviDSG8Bl3AGMMvCT0IXHvB9AEOfQvcW8OCn0E2cxBqwEm7FWvV1K1E12T0KgID7m0MP/1doejuNWg//1a+P9wMUsGXc3w+4nxG4hICzOxEiYGvgnmz7HYFXw9/5RZ+ELjzgAq6E9HgrUSHzl1rAg9+HAn6hARuBB66MN9XpMeACXr0FbA38MseQevivfk0Kv5PyJUyhebk2pQ/AL+E6cDP0Q7CvMaSAD4drUjojsEXc73v5K+BdsWoBWwO/2IA3g9/5ptBeffueBPb0WxRwJ3kTIzAvdgypS9h6Ah6y4X8+iBH4qcsnAZtCM9yAy74MbArtZegfHoHrQj4iWMDDn0cZQx45hx7+AkTAMFwuI9HnCNz3GDLoMewFLAAKD7jyEoCA6VXt5c8aWMBYAwuYl7aKawQsYPDyI2CTwJey+D7k/MWdWN1v9sVStRyb9eIYx/NXR/gz3bytqokDhqOyvWrGnwn4IQPw9bI6ETBHNwCvLo9vUXGEU+jtMu3GAcORBdxk+84a+CEjcAr4WEuOwSEXrZsc5UltZ6FhwI4w4CruYf6dKcngB7Ai1AJ+yI80SaYOFo4ruvHuI8+PzRGeha5mJ9Vs6IMXpZnNciLgB/lkfGIE/mA9YdZ4DE4/XZ1FwA86aOcOF47O2TH2+xLOQg/+hFjT1zcuYgHSlH10u4wEAvbyW+oa1BpYwD3a7N7d2PwfAdPfq5A1sOmDKbQR+OO3XvUCGhCwBIp8GXIXjIA5xCywx4CtwQXc99g17Elg5WGGFz37MgIbgV/2CLwRsFfhfgPucwQe2XoC7vnld9hT6Em/AZuhCbhHbUpYA/c1Cxz+q9/7Y0DAw915dXjRZxAEPOyAB74GNgLzgtfADsEXvfUqU+iBawb/G1RxJxam0KbQj5tCT0wgBNzvCDzwK5knddI2fW28gT/L0OP0RcCHGkOGfi9R3ddctm2KmL5YAw97AB78vYC9BVzC1it/CC4+4MEvgyZ9TaHbZviHRy3gQWsLGIFHSVZ9fONthv/x9kZgI/CLPQYLuY3NGnjA+67N4C+EZJSeriOVcCOWKfSwA26GPwns70LwpoApdPnKDjgFrIGrercc7dxqdxF66NMXU+iBr4EHr+7pICxh49V16W/JUfwUelzCCNz2tPGKeFPZVsBDHoCLmELnXfffd5sCAu7r1U/AB1HGA60n/dzJ0TbDP4Pf56MgAj5IwAVMAut+DsIS7iN/Ae8rW/xZ6MEPIhklWXf/bZcp4RpcnTSNgAfab1PECDya9LKOa5KT4V8Grnp7GFPAhwk4JRyD2ay6/q7bMk4g1Cn8VqzSz0KXEPCoj1GkbXZj//ADdhZ6yCPwuIyAux9FCrmRcmQKPVzrMo7B1Enb+VmsTRnTlzo93Ygq4AOMwCnjXc2mdQ/XkTZJVcL0pbYGHqxlSriKtDsINx0fhW0Z19DLv5Oj5ICbAh6nud9HXS/k2qaMV7+TGIEHO4NeFXInTh+nodsmGZUwAteFn8UqOOBtIcdgL2exlk0hr34CHu4InFLeUWK6X9B3aJ0iLsH1+/nKAn6SRTEBj+uuz2K1xbyfzsgIPFTL/T0QBeykercg6Pb8wcmbQgLuevYi4MNoCnlHif2ZmE6PwnUxG6/009DlBnxXTsA5T8dv7r5NclbMAb4W8AC1KeUk9O500m2X3/BtdqfOCjAp+yxWuQEvm3Le1rjrzxhtm6SaFLP86Pb8gYAPo6T3Ja8mybbDOfR2VchNbLtjoF0JeHgz6E0R7yixD7jjc6nrgpYfvTyMKeCnDyJNyngWKUkyy+66dlfLj3KWwBl1u+kEfKgZ9KqId5S4Pwo7Xcltl2U8S/h+020EPDjLFHIv4G4OXSftuy5nL6Vcgevvs6UE/KQl8LqgQWS3mu/ueYZlU9DspdvXPgEfcgk8Kef3mabD+xGKmr1UZZ/FKjXgzSo5KSngOtl0NI7cbYqavYz6eEsxAT814JT16dQn9f6tmjt68SvkNo59wAWfxSo04HaRUm7m3e+nDufQyyTjggKedP+WYgJ+asBlDSLZXQlerjo5fbDef7tSFsEp+V6sQgPeNkn1pqTfaDTpag69We0H/FIO8dH+DQoEPBzXKekqcJKc1l09E7xuCpu9TEs+i1VowMuyZoH3c+hFF0u5RWnbblQXvAguM+Dvm2LeTudHAXfxRNJ2VVzAEfDQBuCmrKvASXI66WYOfduU8nZYH64+tgIe2hJ4Vhf2S71JctPNtjsra8tNU+4DSUUGXOIMelfV3bvn/i53q5TzKOHeecq9laPIgJdNUk1L+63Gky4GkkVT1kWk+4N8vRLwUGwLu5XoflfNktw883G4XSSZFXj6YCvgwVgvk2pW3u81rZ//NNZ6VdSDDB8sgtcCHoh2UeQMejepeO47EpYFzqA7f0ciAZtB/+S+GidZPOtUcLtIMi1u243qZPtOwMOwWKW427C6mkOvmxJn0DmZdP3ZNAJ+/Az6OsnJeYk762yStDfNM68+Ctx2VecfbSHgR/vNKsnrusSdVc3yvNdDtm9T4B0w2Z3F6uoNTQT8tGPwqyRVkQPwrq326vm+/lVT5vn7jCf79b2Aj93Naj/XLNHp5FmH4O0ypd0HfX+YT/cLfAEfudu3KXQQSZJcJtleP+uL32WRG25cJ5ulgI9+An29TDKelhrw7nbKZxqCt4uUeBF4twiuC51DFxbw9SJJVdqtgB/sros834G4XiWZl7ntTqZ57mvoAn66b2+aJONiZ9C725Tb53ljjva62d9wXaBqljIvBRcV8PZqlaQqdBD5YSRZv32W0wel3sH2fvHR3gj4qN2ukuTsl+X2m+qifqabOXa3kM/rUl/5zpPc/lrAx3+IX6Zkp881BK/fJhm/KXbDzesk3zQCPvZ+X78pOuDnGoLbq6IH4P0r3/atgI/c7CJlG9fPMgTfLlPmQ5jv7V75lgI+amcln8Ha7bGLPMMQvL1uUuw1pP0r3zTJ7XUj4GPu9+I8pZtPkqwPfDvWYnn/2lDuK9+sTrK4FvDxrg/nFxfF97sfgg97U8J2UfwAnMymSbaLtwI+2rHp8gX0m8zfJFkf9HasxTLJaeFbbzcE336zEvAxjr4p/BzMB/tsnqQ95PtT7lbAF6WfPtjNMNZLAdPvXPBNkvUBnwu+WiY5nZW+3fa3CDQCpuchuE5yc7DF3O11kqr4ATj5RXk36Ql4kEPwNEn75YEm0dtvmpT9CMh7n0wFzBHstYs6yd2BrojcvEvhj4B8sOGmAqZ/Z9McbBJ9e50k4/MXseFeX0wFTO92C9bd45NPnUBfrd4vq1+A+WwqYHr3i1mSrA/wgOtimSSzX76QDVddXp4LmN5dnidpF18/9ev85rpJcnb5YjZcNZ8KmP533KxOsv72iZPo7VfLFP0uYj9hlKQWMD0v5s6TZP3F077KF8skObuwPQVMt1PBTyZJcvtXzeO/Rvu3b5Pk5LPa9hQwHe+6XXY3j3/Ctb25TpLq9cTWFDBd252Jbq8e/VzS4qpJktmf2ZYCpnufnifJ9vqRd2Td7B5oOnttSwqYHpzubiu6vfrqMX/726u3STKev7Elh+uVTTBgZxebJsk6+fTj+71eJkk1P7cdBUwvqvnmqzyu4H2/mV/UtqOA6angy83bXcGjjxtIb/f9nl3q1xqY/vbf55MkyfqLj7qp8je7Gzje/3WMwPRU8BerJNn+7fZi9MC/s7n5MvoVMMfg7PMvl0nSfrOZzR4yH24X9++NPP7ECSwB03fBF9nNh2827QOe6m2v7z9eZOwEtIDp3+vsC15/1Yx+7rGEm839+9GO55/adgLmiAreXs02v/cdJ9aLzaLRr4A5zoLbm9Fm8Q9eGWqvNstN7vv1CKGAORLzqt6/wd1mM95Mxz81Cm/frjfLHxbODzrhhYDpQDUfVfePNKzX62o0+nvvEru93myazQ/BX8xsNAFzPMafT7/cr26zybq6GY/eT6Xbq82ybT7I/RP3T77ogL//woY7vkH49ejLHz62q91s8s3uxo6/+7vN32vd5d/OtEkeWsu2s4DvruyZI3T2r79a/qjVzQf/973R+PUb26rLgJ+1FlPogpx+frXZ/P4PzxyPRh5fsAbmSKfRn2yvR78n4fHvnNxCwByRk0/Wi9Fm0/xU3aPRaDa1iQTMMRuP18u22ax/3HA1HVX1WL4CZgAJZ71p2qZtNpsk47qqq7oaqVfA93/pTz5iTmcb99PwJpts/yrJfJJRRrZJL37x+cP/7N3XXQV8emnPHL1RRvk+SU7cdNWfs7OH/9nfPiZgAyQMmIBBwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYEDAIGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGBAwICAQcCAgAEBAwIGAQMCBgQMAgYEDAgYEDAIGBAwIGBAwCBgQMCAgEHAgIABAQMCBgEDAgYEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgYEDAIGBAwICAAQGDgAEBAwIGAQMCBgQMCBgEDAgYEDAgYBAwIGBAwCBgQMCAgAEBQ4le2QS8MJsk3357fD/XVsDwMFcvegTeLo7vF2kdlJhCP8zdkb5+NfYnAh7mCAwvkbPQIGBgMFNoGLDR7Dh/ru1KwPCzzj4/zp/ru7/oKuCTyXFugVMHJz+vGh3nz/XbzqbQp5dH+OtvkrGDE2vgB4zAMxsOjoGz0CBgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgQMAgYEDAgIBBwICAAQEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgYEDAIGBAwICAQcCAgAEBAwIGAQMCBgQMCBgEDAgYEDAIGBAwIGBAwCBgQMCAgAEBg4ABAQMCBgEDAgYEDAgYBAwIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBAwIGBAwCBgQMCBgEDAgYEDAgYBAwIGBAwICAQcCAgAEBg4ABAQMCBgQMAgYEDAgYBAwIGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQGDgG0CEDAgYEDAIGBAwICAgQMF/P3ShoPBBnz3P75qbDo4qEc19epR32r7TXtZ2+JwMOvlb7oLOO1VPrPN4VBurxcdjsBJe33yS1sdDuPu+rrDNXCSbG/e2exwmH6/emS/T7iMdHtju8MhtI/u9ynXgW++tuXhAL5dpIeA26vGpocDLICbPgLO3VvbHp48gb5apZeAYwiGJ7t9ykD4pIANwfBU2yeNg097mMEQDE+0eJeuAz6d3g/B72x/eNoAnM4DfnV5vv8314LhSW5W3Qec+Xw/Bq8NwfCUAfj+0dxq/qh7kx95L/S83TRJst3YBfB4633A1eXsDx9zZ9RjT2LNJ+bQ8GT3zyC9vpx2OIVOqs93/9ys7AN46gz67F/V6TTgnJ7/eAoPfPwMejcAVp889gs8/jrwxX4IthPg0TPo/QD8pvuAx5MfzeGBj9Xuxr/qMt0HXI12P4KA4bFL4N0M+mTSR8BTAcPTAt7VM6t7CDijDycBwEdbfjiZ7Tzg3cvGym6AAQacXcBruwEeZzf6VY9fAj/uVsq7qyRp99P4K/vhaJdYSXJrBx2r/Qmkenc/411nAX//xYcHyRd2xFH79lvb4LjdPiEhn04IAyZgEDAgYEDAIGBAwMDzqX5lG4ARGBAwIGAQMCBgQMCAgEHAgIABAYOAAQEDAgYEDAIGBAwIGPjBK5vgce7effAqeN7bf1UXT/w9bpof/v1s0tt/nb5xSAm4Sx9+osyr897+6/SpAX/7wQvDH096+68/ErApNAgYMIV+Aarp/b+dppr98L93+F/b1SFewyf3/1Zn/MF36fC/Fo6mRx+F3lb2cb77r6/+Y+8/xPf/5fQ/PfFL/PW7P/6T3n+Pv/n1H/1Lh5SAX5y7r6vPSvg9vl394o29KWB4aZzEAgEDfTj9F7bBo3z3n//mn/e/Bv5qOXvil/jrv/p+0v8a+Pr//lOHlBH4xWmv3hbxe9xerexMAYOAAQEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQGDgAEBAwIGHspHqwyZz0YSsIDBFBoQMPAxfDbSI/lspEOugX02khH4JfLZSAK2CUDAgIABAYOAAQEDAgYEDAIGBAwIGAQMCBgQMCBgEDAgYEDAgIBBwICAAQHDC+SjVYbMZyMJWMBgCg0IGPgYPhvpkXw20iHXwD4byQj8EvlsJAHbBCBgQMCAgEHAgIABAQMCBgEDAgYEDAIGBAwIGBAwCBgQMCBgQMAgYEDAgIDhBfr/Rf7xu+y8tJwAAAAASUVORK5CYII=";
+const N8=["North","North-east","East","South-east","South","South-west","West","North-west"];
+const UN={"km/h":1,"m/s":1/3.6,"knots":1/1.852,"mph":1/1.609344};
+const b64Blob=(s,t)=>{const bin=atob(s),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:t})};
+const pitchP=createImageBitmap(b64Blob(PITCH_B64,"image/png"));pitchP.catch(()=>{});
+let pic=null,marks=[],processed=false;
+const bearingAB=()=>(Math.atan2(marks[1].x-marks[0].x,-(marks[1].y-marks[0].y))*180/Math.PI+360)%360;
+const sideDir={top:b=>(b+270)%360,bottom:b=>(b+90)%360};
+const sideName=d=>N8[Math.round(d/45)%8]+"-side touchline";
+const cp16=d=>CP[Math.round(d/22.5)%16];
+function dayLabel(s){const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-AU",{weekday:"long"})+", "+pad(d)+"-"+pad(m)+"-"+y}
+function updDay(){$("dayName").textContent=$("date").value?dayLabel($("date").value):""}
+function hint(){if(processed)$("hint").hidden=false}
+function pst(m,e){const s=$("pstatus");s.textContent=m;s.className=e?"err":""}
+
+/* location dropdown */
+let chosen=null,lastList=[],sugT=0;
+const lbl=p=>[p.name,p.admin1,p.country].filter(Boolean).join(", ");
+async function suggest(q){
+ try{
+  const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name="+encodeURIComponent(q));
+  if(!r.ok)return[];return(await r.json()).results||[];
+ }catch(e){
+  if(!(e instanceof TypeError))return[];
+  return[["New South Wales","Australia"],["California","United States"],["England","United Kingdom"]].map((a,i)=>({id:-1-i,name:q.split(",")[0].trim(),admin1:a[0],country:a[1],latitude:-33.43,longitude:151.34,demo:true}));
+ }
+}
+function showSug(list){
+ const ul=$("sug");ul.innerHTML="";
+ if(!list.length){ul.hidden=true;return}
+ ul.insertAdjacentHTML("beforeend",'<li class="hd">Did you mean…?</li>');
+ list.forEach(p=>{
+  const li=document.createElement("li"),t=[p.admin1,p.country].filter(Boolean).join(", ");
+  li.innerHTML="<b></b><small></small>";li.firstChild.textContent=p.name+(p.country?", "+p.country:"");li.lastChild.textContent=(t?t+" · ":"")+p.latitude.toFixed(2)+", "+p.longitude.toFixed(2)+(p.demo?" · demo":"");
+  li.addEventListener("mousedown",ev=>{ev.preventDefault();chosen=Object.assign({label:lbl(p)},p);$("loc").value=chosen.label;ul.hidden=true;hint()});
+  ul.appendChild(li);
+ });
+ ul.hidden=false;
+}
+$("loc").addEventListener("input",()=>{
+ chosen=null;clearTimeout(sugT);const q=$("loc").value.trim();
+ if(q.length<2){$("sug").hidden=true;return}
+ sugT=setTimeout(async()=>{lastList=await suggest(q);if($("loc").value.trim()===q)showSug(lastList)},280);
+});
+$("loc").addEventListener("blur",()=>{$("sug").hidden=true});
+$("loc").addEventListener("keydown",e=>{if(e.key==="Escape")$("sug").hidden=true});
+async function resolvePlace(){
+ const t=$("loc").value.trim();
+ if(chosen&&chosen.label===t)return{list:[chosen].concat(lastList.filter(p=>p.id!==chosen.id)),demo:!!chosen.demo};
+ return geocode(t);
+}
+$("form").addEventListener("submit",()=>{$("sug").hidden=true});
+$("date").addEventListener("input",updDay);updDay();
+
+/* photo + goal marks */
+function sideLabels(){
+ const b=bearingAB(),s=$("side"),v=s.value||"top";s.innerHTML="";
+ ["top","bottom"].forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=sideName(sideDir[k](b));s.appendChild(o)});s.value=v;
+}
+function drawPic(){
+ const c=$("pic"),x=c.getContext("2d");c.width=pic.width;c.height=pic.height;x.drawImage(pic,0,0);
+ const r=Math.max(10,c.width/55);x.font="bold "+Math.round(r*1.3)+"px system-ui";x.textAlign="center";x.textBaseline="middle";
+ marks.forEach((m,i)=>{x.beginPath();x.arc(m.x,m.y,r,0,7);x.fillStyle=i?"#ff7a3d":"#2fd36b";x.fill();x.lineWidth=3;x.strokeStyle="#fff";x.stroke();x.fillStyle="#fff";x.fillText(i?"B":"A",m.x,m.y+1)});
+ $("markMsg").textContent=["2. Click the middle of the Goal A end of the pitch.","3. Now click the middle of the Goal B end.","Both goals marked. Choose options, then press Process."][marks.length];
+ $("optBox").hidden=marks.length<2;
+ if(marks.length===2)sideLabels();
+}
+async function loadBitmap(blob){
+ try{
+  pic=await createImageBitmap(blob);stopAnim();marks=[];processed=false;
+  $("hint").hidden=true;$("result").hidden=true;pst("");$("picBox").hidden=false;drawPic();
+ }catch(e){pst("Could not read that image. Try a PNG or JPG.",1)}
+}
+function benchUI(){$("sideWrap").hidden=document.querySelector("input[name=bench]:checked").value==="both"}
+
+/* diagram */
+const BG="#1a1a1a",A={on:false,raf:0,base:null,o:null,parts:[],last:0};
+const speedCol=v=>v<6?"#8fe3b0":v<20?"#34d27b":v<30?"#f2c230":v<40?"#ff8a3d":"#ff4d4d";
+const arrowSize=v=>[Math.min(280,Math.max(70,60+v*5)),Math.min(26,Math.max(10,9+v*.5))];
+function wArrow(x,cx,cy,deg,len,t,col){
+ const hl=t*1.5,hw=t*2.7;
+ x.save();x.translate(cx,cy);x.rotate(deg*Math.PI/180);
+ x.beginPath();x.moveTo(-t/2,len/2);x.lineTo(-t/2,-len/2+hl);x.lineTo(-hw/2,-len/2+hl);x.lineTo(0,-len/2);x.lineTo(hw/2,-len/2+hl);x.lineTo(t/2,-len/2+hl);x.lineTo(t/2,len/2);x.closePath();
+ x.fillStyle=x.strokeStyle=col;x.lineJoin="round";x.lineWidth=5;x.fill();x.stroke();x.restore();
+}
+function compassIcon(x,cx,cy,r,nang){
+ x.save();x.translate(cx,cy);
+ x.beginPath();x.arc(0,0,r,0,7);x.fillStyle="rgba(255,255,255,.07)";x.fill();x.strokeStyle="#e8eef5";x.lineWidth=3;x.stroke();
+ x.rotate(nang*Math.PI/180);
+ x.beginPath();x.moveTo(0,-r*.52);x.lineTo(r*.24,0);x.lineTo(-r*.24,0);x.closePath();x.fillStyle="#ff5a4f";x.fill();
+ x.beginPath();x.moveTo(0,r*.52);x.lineTo(r*.24,0);x.lineTo(-r*.24,0);x.closePath();x.fillStyle="rgba(232,238,245,.55)";x.fill();
+ x.restore();
+ const na=nang*Math.PI/180;x.font="bold 16px system-ui";x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";
+ x.fillText("N",cx+Math.sin(na)*r*.78,cy-Math.cos(na)*r*.78);
+}
+function paintStatic(x,o){
+ if(o.sp<1)return;const[len,t]=arrowSize(o.sp);
+ [.22,.5,.78].forEach(fx=>[.2,.5,.8].forEach(fy=>wArrow(x,96+1728*fx,8+o.oy+962*fy,o.ws,len,t,o.col)));
+}
+function spawn(o,p){const v=pxs(o);p.age=0;p.life=Math.min(5,Math.max(1.4,(450+Math.random()*450)/v));p.x=96+Math.random()*1728;p.y=8+o.oy+Math.random()*962}
+function renderFrame(dt){
+ const o=A.o,c=$("dia"),x=c.getContext("2d");x.setLineDash([]);x.drawImage(A.base,0,0);
+ if(o.sp<1)return;
+ const[len,t]=arrowSize(o.sp),v=pxs(o),a=o.ws*Math.PI/180,dx=Math.sin(a),dy=-Math.cos(a);
+ x.save();x.beginPath();x.rect(96,8+o.oy,1728,962);x.clip();
+ A.parts.forEach(p=>{
+  p.age+=dt;if(p.age>p.life)spawn(o,p);
+  p.x+=dx*v*dt;p.y+=dy*v*dt;
+  x.globalAlpha=.9*Math.sin(Math.PI*p.age/p.life);wArrow(x,p.x,p.y,o.ws,len,t,o.col);
+ });
+ x.restore();
+}
+function tick(ts){
+ if(!A.on)return;
+ const dt=A.last?Math.min(.05,(ts-A.last)/1000):0;A.last=ts;renderFrame(dt);A.raf=requestAnimationFrame(tick);
+}
+function stopAnim(){A.on=false;cancelAnimationFrame(A.raf)}
+function staticImage(cb){
+ const s=document.createElement("canvas");s.width=A.base.width;s.height=A.base.height;
+ const x=s.getContext("2d");x.drawImage(A.base,0,0);paintStatic(x,A.o);s.toBlob(cb);
+}
+async function drawDiagram(o){
+ const pb=await pitchP,oy=o.both?102:0,W=pb.width,H=pb.height+oy;
+ const b=document.createElement("canvas");b.width=W;b.height=H;const x=b.getContext("2d");
+ x.fillStyle=BG;x.fillRect(0,0,W,H);x.drawImage(pb,0,oy);
+ if(o.both){
+  x.strokeStyle="#fff";x.lineWidth=4;x.setLineDash([24,4]);
+  [[626.5,892.5],[1026.5,1292.5]].forEach(([a,c])=>{x.beginPath();x.moveTo(a,0);x.lineTo(a,87.5);x.lineTo(c,87.5);x.lineTo(c,0);x.stroke()});
+  x.setLineDash([]);
+ }
+ o.oy=oy;o.col=speedCol(o.sp);
+ compassIcon(x,1872,96+oy,42,o.nang);
+ x.textAlign="center";x.textBaseline="alphabetic";
+ x.font="bold 36px system-ui";x.fillStyle=o.sp>=1?o.col:"#fff";x.fillText(o.fs,1872,196+oy,88);
+ x.font="18px system-ui";x.fillStyle="#9fb0c2";x.fillText(o.u,1872,222+oy,88);
+ A.base=b;A.o=o;
+ const c=$("dia");c.width=W;c.height=H;
+ A.parts=Array.from({length:o.sp>=1?26:0},()=>{const p={};spawn(o,p);p.age=Math.random()*p.life;return p});
+ stopAnim();A.last=0;renderFrame(0);
+ A.on=!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+ $("anim").textContent=A.on?"Pause animation":"Play animation";
+ if(A.on)A.raf=requestAnimationFrame(tick);
+}
+async function processPitch(){
+ if(!pic||marks.length<2){pst("Upload a photo and mark both goal ends first.",1);return}
+ const date=$("date").value,time=$("time").value,hours=+$("dur").value;
+ pst("Fetching weather…");
+ try{
+  const g=await resolvePlace();
+  if(!g.list.length)throw new Error("No location found. Check the Location box above.");
+  const res=await getWeather(g.list[0],date,time,hours,"hourly",g.demo);mode(res.demo);
+  const h=res.wx.hourly,sm=+time.slice(0,2)*60+ +time.slice(3,5),t0=Date.parse(date+"T00:00:00Z"),idx=[];
+  h.time.forEach((t,i)=>{const m=(Date.parse(t+":00Z")-t0)/60000;if(m>=sm&&m<=sm+hours*60)idx.push(i)});
+  if(!idx.length)throw new Error("No wind data for that time.");
+  let vE=0,vN=0,sp=0,gu=0;
+  idx.forEach(i=>{const s=h.wind_speed_10m[i],t=(h.wind_direction_10m[i]+180)*Math.PI/180;vE+=s*Math.sin(t);vN+=s*Math.cos(t);sp+=s;gu=Math.max(gu,h.wind_gusts_10m[i])});
+  sp/=idx.length;
+  const w=(Math.atan2(vE,vN)*180/Math.PI+360)%360,b=bearingAB(),u=$("wu").value,k=UN[u],f=v=>String(Math.round(v*k*10)/10);
+  const la=$("la").value.trim()||"Goal A",lb=$("lb").value.trim()||"Goal B";
+  const both=document.querySelector("input[name=bench]:checked").value==="both",sides=both?["top","bottom"]:[$("side").value];
+  const rel=(w-b)*Math.PI/180,along=sp*Math.cos(rel),across=sp*Math.sin(rel);
+  const names={top:sideName(sideDir.top(b)),bottom:sideName(sideDir.bottom(b))};
+  const dom=Math.abs(across)>1.5*Math.abs(along)?"Mostly a crosswind.":Math.abs(along)>1.5*Math.abs(across)?"Mostly a wind along the pitch.":"A mix of crosswind and wind along the pitch.";
+  const L=[
+   "Pitch bearing "+Math.round(b)+"° ("+la+" end to "+lb+" end, pointing "+cp16(b)+"). Measured from your two goal marks, assuming north is at the top of your photo.",
+   "Wind on "+dayLabel(date)+" from "+cp16((w+180)%360)+" at "+f(sp)+" "+u+" (gusts up to "+f(gu)+"), averaged over "+t12(h.time[idx[0]])+" to "+t12(h.time[idx[idx.length-1]])+". Open-Meteo gives the direction the wind comes from, so it is flipped: blowing towards "+cp16(w)+" ("+Math.round(w)+"°).",
+   "Along the pitch: "+f(Math.abs(along))+" "+u+" from the "+(along>=0?la:lb)+" end towards the "+(along>=0?lb:la)+" end. Across the pitch: "+f(Math.abs(across))+" "+u+" towards the "+(across>=0?names.bottom:names.top)+". "+dom+" This comes from splitting the wind direction against the pitch bearing."
+  ];
+  sides.forEach(sd=>{
+   const tow=sd==="bottom"?across:-across;
+   L.push("The "+names[sd]+" bench is "+(Math.abs(tow)<Math.max(2,sp*.15)?"roughly neutral: there is very little crosswind.":tow>0?"downwind: the wind blows from the pitch towards this bench.":"upwind: the wind blows from this bench towards the pitch."));
+  });
+  const flip=!both&&sides[0]==="top",bL=flip?(b+180)%360:b;
+  L.push("Diagram: the base PNG is locked with its coaches' boxes at the bottom"+(both?", and matching boxes are added along the top for the second bench":"")+". So the "+(flip?lb:la)+" end is on the left and the "+(flip?la:lb)+" end on the right"+(both?"":", which puts your "+names[sides[0]]+" bench at the bottom")+". The compass shows where north is in this layout, and the moving arrows show where the wind blows towards. Short green arrows mean a light wind, yellow and orange mean a moderate wind, and long red arrows mean a strong wind.");
+  await drawDiagram({both,sp,ws:w-bL+90,nang:90-bL,fs:f(sp),u});
+  $("sumList").innerHTML=L.map(t=>"<li>"+t.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</li>").join("");
+  $("result").hidden=false;processed=true;$("hint").hidden=true;pst("");
+ }catch(e){pst(e.message,1)}
+}
+$("pic").onclick=e=>{if(!pic||marks.length>=2)return;const r=e.target.getBoundingClientRect();marks.push({x:(e.clientX-r.left)*e.target.width/r.width,y:(e.clientY-r.top)*e.target.height/r.height});drawPic();hint()};
+$("resetMarks").onclick=()=>{marks=[];drawPic();hint()};
+document.querySelectorAll("input[name=bench]").forEach(r=>r.addEventListener("change",benchUI));
+$("go").onclick=processPitch;
+$("anim").onclick=()=>{if(A.on){stopAnim();$("anim").textContent="Play animation"}else if(A.o){A.on=true;A.last=0;$("anim").textContent="Pause animation";A.raf=requestAnimationFrame(tick)}};
+document.querySelectorAll("#form input,#form select,#pitchPanel input,#pitchPanel select").forEach(el=>el.addEventListener("change",hint));
+/* charts */
+const CH=[["Temperature",[["temperature_2m","Temperature","#ff7a3d"],["apparent_temperature","Feels like","#f2c230"]],"line"],["Humidity & cloud",[["relative_humidity_2m","Humidity","#4aa3ff"],["cloud_cover","Cloud cover","#9fb0c2"]],"line"],["Precipitation",[["precipitation","Precipitation","#4aa3ff"]],"bar"],["Rain chance",[["precipitation_probability","Rain chance","#34d27b"]],"line"],["Wind",[["wind_speed_10m","Wind","#34d27b"],["wind_gusts_10m","Gusts","#ff6b5e"]],"line"],["UV index",[["uv_index","UV index","#e0b13a"]],"bar"],["Surface pressure",[["surface_pressure","Pressure","#a78bfa"]],"line"]];
+const tshort=s=>{const h=+s.slice(11,13),m=s.slice(14,16);return(h%12||12)+(m==="00"?"":":"+m)+(h<12?"a":"p")};
+function chartSvg(title,defs,type,h,u,idx){
+ const ds=defs.filter(d=>h[d[0]]),all=[];
+ ds.forEach(d=>idx.forEach(i=>{const v=h[d[0]][i];if(v!==null&&v!==undefined)all.push(v)}));
+ if(!all.length)return"";
+ const W=420,H=200,L=46,R=14,T=12,B=28,n=idx.length;
+ let mn=Math.min(...all),mx=Math.max(...all);if(type==="bar")mn=Math.min(0,mn);
+ if(mn===mx){mn-=1;mx+=1}
+ const pad=(mx-mn)*.12;if(type!=="bar")mn-=pad;mx+=pad;
+ const X=j=>L+(n===1?(W-L-R)/2:j*(W-L-R)/(n-1)),Y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn));
+ const fm=v=>String(Math.abs(v)>=100?Math.round(v):Math.round(v*10)/10);
+ let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'">';
+ for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4,y=Y(v);s+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end">'+fm(v)+'</text>'}
+ const step=Math.ceil(n/6);
+ idx.forEach((i,j)=>{if(j%step===0)s+='<text x="'+X(j)+'" y="'+(H-8)+'" text-anchor="middle">'+tshort(h.time[i])+'</text>'});
+ ds.forEach(d=>{
+  const k=d[0],col=d[2],un=u[k]||"";
+  if(type==="bar"){
+   const bw=Math.max(3,(W-L-R)/Math.max(n,1)*.6);
+   idx.forEach((i,j)=>{const v=h[k][i];if(v===null||v===undefined)return;const y=Y(Math.max(v,0)),y0=Y(0);s+='<rect x="'+(X(j)-bw/2)+'" y="'+y+'" width="'+bw+'" height="'+Math.max(1,y0-y)+'" rx="2" fill="'+col+'"><title>'+t12(h.time[i])+': '+fm(v)+' '+un+'</title></rect>'});
+  }else{
+   let p="";idx.forEach((i,j)=>{const v=h[k][i];if(v!==null&&v!==undefined)p+=(p?"L":"M")+X(j)+" "+Y(v)});
+   s+='<path d="'+p+'" fill="none" stroke="'+col+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+   if(n<=16)idx.forEach((i,j)=>{const v=h[k][i];if(v!==null&&v!==undefined)s+='<circle cx="'+X(j)+'" cy="'+Y(v)+'" r="3.5" fill="'+col+'"><title>'+t12(h.time[i])+': '+fm(v)+' '+un+'</title></circle>'});
+  }
+ });
+ const un=u[ds[0][0]]||"";
+ return '<div class="chart"><h4>'+title+(un?' ('+un+')':'')+'</h4><div class="lg">'+ds.map(d=>'<span><i style="background:'+d[2]+'"></i>'+d[1]+'</span>').join("")+'</div>'+s+'</svg></div>';
+}
+function charts(h,u,idx){
+ if(!idx.length)return"";
+ return "<h3>Trend from the selected time</h3><div class='charts'>"+CH.map(c=>chartSvg(c[0],c[1],c[2],h,u,idx)).join("")+"</div>";
+}
+const tagHtml=(k,v)=>{const rt=R[base(k)]&&v!==null&&v!==undefined?R[base(k)](v):null;return rt?'<span class="tag '+rt[1]+'">'+rt[0]+'</span>':""};
+function slotCard(h,u,i){
+ const day=h.is_day?h.is_day[i]:1,c=h.weather_code[i];
+ const T=(k,l,x)=>h[k]?'<div class="tile"><span>'+l+'</span><b>'+fmt(k,h[k][i],u[k])+'</b>'+tagHtml(k,h[k][i])+(x||"")+'</div>':"";
+ let s='<div class="card"><h4><span>'+t12(h.time[i])+'</span><span>'+icon(c,day)+' '+(WMO[c]||"")+'</span></h4><div class="tiles">'
+  +T("temperature_2m","Temperature")+T("apparent_temperature","Feels like")
+  +T(h.precipitation_probability?"precipitation_probability":"precipitation","Rain")
+  +T("wind_speed_10m","Wind",h.wind_direction_10m?'<small>from '+CP[Math.round(h.wind_direction_10m[i]/22.5)%16]+'</small>':"")+'</div>';
+ GROUPS.forEach(([name,keys])=>{
+  const ks=keys.filter(k=>h[k]);if(!ks.length)return;
+  s+='<details class="grp"><summary>'+name+'</summary>'+ks.map(k=>rowHtml(k,h[k][i],u[k])).join("");
+  if(name==="Wind"){
+   const comps=[["wind_direction_10m","10 m"]].filter(([k])=>h[k]);
+   s+='<div class="comps">'+comps.map(([k,l])=>{const d=h[k][i];return '<div class="comp">'+compass(d)+'<span>Wind direction ('+l+')<br><b>'+Math.round(d)+'° from '+CP[Math.round(d/22.5)%16]+'</b></span></div>'}).join("")+'</div>';
+  }
+  s+='</details>';
+ });
+ return s+'</div>';
+}
+$("out").addEventListener("click",e=>{
+ if(e.target.id!=="expAll")return;
+ const open=e.target.dataset.open!=="1";e.target.dataset.open=open?"1":"0";e.target.textContent=open?"Collapse all details":"Expand all details";
+ $("out").querySelectorAll("details.grp").forEach(d=>d.open=open);
+});
+/* load photo: choose, drag and drop, paste */
+function imgFrom(files){const f=[...(files||[])].find(x=>x.type&&x.type.startsWith("image/"));return f||null}
+$("choose").onclick=()=>$("img").click();
+$("img").onchange=e=>{const f=e.target.files[0];if(f)loadBitmap(f);e.target.value=""};
+["dragenter","dragover"].forEach(t=>$("pitchPanel").addEventListener(t,e=>{e.preventDefault();$("drop").classList.add("over")}));
+["dragleave","drop"].forEach(t=>$("pitchPanel").addEventListener(t,e=>{e.preventDefault();if(t==="drop"||e.target===$("pitchPanel"))$("drop").classList.remove("over")}));
+$("pitchPanel").addEventListener("drop",e=>{const f=imgFrom(e.dataTransfer&&e.dataTransfer.files);if(f)loadBitmap(f);else pst("That wasn't an image file. Drop a PNG or JPG.",1)});
+document.addEventListener("paste",e=>{
+ const it=[...((e.clipboardData&&e.clipboardData.items)||[])].find(i=>i.type&&i.type.startsWith("image/"));
+ const f=it&&it.getAsFile();if(f){e.preventDefault();loadBitmap(f)}
+});
+$("pasteBtn").onclick=async()=>{
+ try{
+  for(const it of await navigator.clipboard.read()){const t=it.types.find(x=>x.startsWith("image/"));if(t){loadBitmap(await it.getType(t));return}}
+  pst("No image on the clipboard. Copy the satellite photo first.",1);
+ }catch(e){pst("Your browser blocked clipboard access. Press Ctrl+V (Cmd+V on Mac) instead.",1)}
+};
+/* export */
+const saveBlob=(bl,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+const fname=ext=>"pitch-wind-"+($("date").value||"report")+"."+ext;
+function lzw(px){
+ const out=[];let cur=0,nb=0;
+ const put=(c,s)=>{cur|=c<<nb;nb+=s;while(nb>=8){out.push(cur&255);cur>>>=8;nb-=8}};
+ let size=9,next=258,dict=new Map(),pre=px[0];put(256,size);
+ for(let i=1;i<px.length;i++){
+  const c=px[i],k=pre*256+c,v=dict.get(k);
+  if(v!==undefined){pre=v;continue}
+  put(pre,size);
+  if(next>=(1<<size)&&size<12)size++;
+  if(next<4096)dict.set(k,next++);else{put(256,size);dict.clear();size=9;next=258}
+  pre=c;
+ }
+ put(pre,size);put(257,size);if(nb>0)out.push(cur&255);
+ return out;
+}
+function gifBytes(frames,w,h,delay,pal){
+ const o=[],b=(...a)=>a.forEach(v=>o.push(v&255)),w16=v=>b(v,v>>8),s=t=>[...t].forEach(c=>o.push(c.charCodeAt(0)));
+ s("GIF89a");w16(w);w16(h);b(0xF7,0,0);for(let i=0;i<768;i++)o.push(pal[i]);
+ b(0x21,0xFF,11);s("NETSCAPE2.0");b(3,1,0,0,0);
+ frames.forEach(f=>{
+  b(0x21,0xF9,4,4);w16(delay);b(0,0);b(0x2C);w16(0);w16(0);w16(w);w16(h);b(0,8);
+  const d=lzw(f);for(let i=0;i<d.length;i+=255){const n=Math.min(255,d.length-i);o.push(n);for(let j=0;j<n;j++)o.push(d[i+j])}o.push(0);
+ });
+ o.push(0x3B);return new Uint8Array(o);
+}
+const pxs=o=>Math.min(800,Math.max(15,6*Math.pow(o.sp,1.25)));
+async function makeGif(){
+ if(!A.o)return;
+ const o=A.o,sc=.5,w=Math.round(A.base.width*sc),h=Math.round(A.base.height*sc),N=40,L=2.8;
+ let seed=7;const r=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
+ const parts=Array.from({length:o.sp>=1?26:0},()=>({x:96+r()*1728,y:8+o.oy+r()*962,ph:r()}));
+ const cv=document.createElement("canvas");cv.width=w;cv.height=h;const x=cv.getContext("2d",{willReadFrequently:true});
+ const pal=new Uint8Array(768);pal.set([26,26,26],0);
+ for(let i=0;i<216;i++){pal[3+i*3]=(i/36|0)*51;pal[4+i*3]=((i/6|0)%6)*51;pal[5+i*3]=(i%6)*51}
+ const v=pxs(o),a=o.ws*Math.PI/180,dx=Math.sin(a),dy=-Math.cos(a),[len,t]=arrowSize(o.sp),frames=[];
+ for(let f=0;f<N;f++){
+  pst("Creating GIF… "+(f+1)+" of "+N);await new Promise(r=>setTimeout(r));
+  x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.drawImage(A.base,0,0,w,h);
+  x.save();x.scale(sc,sc);x.beginPath();x.rect(96,8+o.oy,1728,962);x.clip();
+  parts.forEach(p=>{const age=((f/N+p.ph)%1)*L;x.globalAlpha=.9*Math.sin(Math.PI*age/L);wArrow(x,p.x+dx*v*age,p.y+dy*v*age,o.ws,len,t,o.col)});
+  x.restore();
+  const d=x.getImageData(0,0,w,h).data,px=new Uint8Array(w*h);
+  for(let i=0,j=0;i<px.length;i++,j+=4){const R=d[j],G=d[j+1],B=d[j+2];px[i]=(Math.abs(R-26)<14&&Math.abs(G-26)<14&&Math.abs(B-26)<14)?0:1+((R+25)/51|0)*36+((G+25)/51|0)*6+((B+25)/51|0)}
+  frames.push(px);
+ }
+ saveBlob(new Blob([gifBytes(frames,w,h,7,pal)],{type:"image/gif"}),fname("gif"));
+ pst("GIF saved. Insert it into PowerPoint, Keynote or Google Slides and it will loop.");
+}
+async function makeVideo(){
+ const c=$("dia");
+ if(!window.MediaRecorder||!c.captureStream){pst("Video export isn't supported in this browser. Use the GIF instead.",1);return}
+ const mt=["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+ if(!mt){pst("Video export isn't supported in this browser. Use the GIF instead.",1);return}
+ const was=A.on;if(!was&&A.o){A.on=true;A.last=0;A.raf=requestAnimationFrame(tick)}
+ const rec=new MediaRecorder(c.captureStream(30),{mimeType:mt,videoBitsPerSecond:8e6}),ch=[];
+ rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+ const done=new Promise(r=>rec.onstop=r);
+ rec.start();
+ for(let s=8;s>0;s--){pst("Recording video… "+s+"s left");await new Promise(r=>setTimeout(r,1000))}
+ rec.stop();await done;if(!was)stopAnim();
+ saveBlob(new Blob(ch,{type:mt.split(";")[0]}),fname(mt.indexOf("mp4")>=0?"mp4":"webm"));
+ pst("Video saved ("+(mt.indexOf("mp4")>=0?"MP4":"WebM")+"). Insert it into your slides or report.");
+}
+const busy=async fn=>{const bs=document.querySelectorAll("#result button");bs.forEach(b=>b.disabled=true);try{await fn()}catch(e){pst("Export failed: "+e.message,1)}bs.forEach(b=>b.disabled=false)};
+$("dl").onclick=()=>staticImage(bl=>{saveBlob(bl,fname("png"));pst("PNG saved. Use it in a PDF or pre-match report.")});
+$("gif").onclick=()=>busy(makeGif);
+$("vid").onclick=()=>busy(makeVideo);
+window.addEventListener("error",e=>pst("Something went wrong: "+e.message,1));
+</script>
+</body>
+</html>
