@@ -78,6 +78,20 @@ details.grp summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--ac
 details.grp summary::-webkit-details-marker{display:none}
 details.grp summary:before{content:"▸ "}
 details.grp[open] summary:before{content:"▾ "}
+.sug li.g{position:relative;padding-right:64px}
+.sug li .gx{position:absolute;right:6px;top:8px;background:transparent;color:var(--muted);border:0;padding:2px 8px;font-size:15px;font-weight:400;min-height:0}
+.sug li .gx.sure{color:var(--r);font-weight:700}
+.per{font-size:11px;font-weight:600;color:var(--accent);margin-left:6px}
+@media (min-width:1100px){main{max-width:1180px}.charts{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:700px){
+ main{padding:12px 10px 40px}h1{font-size:19px}
+ form{grid-template-columns:1fr 1fr;padding:12px}
+ input:not([type=radio]):not([type=file]),select,button{font-size:16px;min-height:44px}
+ .grid,.charts,.opts{grid-template-columns:1fr}
+ .btns button,.drop button{flex:1 1 100%}
+ .tile b{font-size:17px}.place h2{font-size:16px}
+ #hint{display:block;margin:8px 0 0}
+}
 </style>
 </head>
 <body>
@@ -87,7 +101,7 @@ details.grp[open] summary:before{content:"▾ "}
 <label class="wide loc">Location (start typing, then pick the right one)<input id="loc" type="text" value="Gosford, Australia" autocomplete="off" required><ul class="sug" id="sug" hidden></ul></label>
 <label>Date<input id="date" type="date" required><small id="dayName" class="meta"></small></label>
 <label>Start time (local to the location)<input id="time" type="time" required></label>
-<label>Duration<select id="dur"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3" selected>3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label>
+<label>Duration<select id="dur"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3" selected>3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="m90">90 min match (2×45, 15 min half time)</option><option value="m120">120 min match (90 + extra time)</option></select></label>
 <label>Detail<select id="view"><option value="hourly">Hourly</option><option value="m15">Every 15 minutes</option></select></label>
 <button class="wide" type="submit">Get weather</button>
 </form>
@@ -97,6 +111,8 @@ details.grp[open] summary:before{content:"▾ "}
 <section class="place" id="pitchPanel" style="margin-top:22px">
 <h2>Pitch orientation &amp; wind</h2>
 <p class="meta">Uses the Location, Date, Start time and Duration above. Nothing is calculated or drawn until you press Process.</p>
+<label class="loc">Ground name (search your saved grounds, or type a new name to save)<input id="gname" type="text" placeholder="e.g. Allianz Stadium" autocomplete="off"><ul class="sug" id="gsug" hidden></ul></label>
+<p class="meta" id="gmsg"></p>
 <div class="drop" id="drop">1. Add a satellite photo of the pitch (north at the top): drag and drop it here, press Ctrl+V (Cmd+V on Mac) to paste, <button type="button" class="alt" id="choose">choose a file</button> or <button type="button" class="alt" id="pasteBtn">paste from clipboard</button><input id="img" type="file" accept="image/*" hidden></div>
 <div id="picBox" hidden><p class="meta" id="markMsg"></p><div class="picwrap"><canvas id="pic"></canvas></div><button type="button" class="alt" id="resetMarks">Reset goal marks</button></div>
 <div id="optBox" hidden>
@@ -105,7 +121,7 @@ details.grp[open] summary:before{content:"▾ "}
 <fieldset><legend>Team labels (optional)</legend><input id="la" value="Goal A" aria-label="Goal A end label"><input id="lb" value="Goal B" aria-label="Goal B end label"></fieldset>
 <fieldset><legend>Wind units</legend><select id="wu"><option>km/h</option><option>m/s</option><option>knots</option><option>mph</option></select></fieldset>
 </div>
-<div style="margin-top:12px"><button type="button" id="go">Process</button><span id="hint" hidden>Press Process to update</span></div>
+<div style="margin-top:12px"><button type="button" id="go">Process</button><button type="button" class="alt" id="gsave" style="margin-left:8px">Save this ground</button><span id="hint" hidden>Press Process to update</span></div>
 </div>
 <div id="pstatus"></div>
 <div id="result" hidden><canvas id="dia"></canvas><ol id="sumList"></ol><div class="btns"><button type="button" class="alt" id="anim">Pause animation</button><button type="button" class="alt" id="dl">Download PNG (for PDF reports)</button><button type="button" class="alt" id="gif">Download GIF (for slides)</button><button type="button" class="alt" id="vid">Download video (MP4/WebM)</button></div></div>
@@ -210,20 +226,20 @@ function rowHtml(k,v,u){
 function render(place,wx,date,time,hours,view){
  const data=view==="m15"?wx.minutely_15:wx.hourly,units=view==="m15"?wx.minutely_15_units:wx.hourly_units;
  if(!data)throw new Error("No data returned for that detail level.");
- const sm=+time.slice(0,2)*60+ +time.slice(3,5),t0=Date.parse(date+"T00:00:00Z"),idx=[];
- data.time.forEach((t,i)=>{const m=(Date.parse(t+":00Z")-t0)/60000;if(m>=sm&&m<=sm+hours*60)idx.push(i)});
+ const sm=+time.slice(0,2)*60+ +time.slice(3,5),t0=Date.parse(date+"T00:00:00Z"),idx=[],mins=[],P=periods(sm);
+ data.time.forEach((t,i)=>{const m=(Date.parse(t+":00Z")-t0)/60000;if(inWin(m,P)){idx.push(i);mins.push(m)}});
  const pl=[place.name,place.admin1,place.country].filter(Boolean).join(", ");
  let html='<div class="place"><h2>'+pl+'</h2><div class="meta">'+wx.latitude.toFixed(3)+", "+wx.longitude.toFixed(3)+" · elevation "+Math.round(wx.elevation)+" m · "+wx.timezone+" ("+wx.timezone_abbreviation+") · "+wx._source+'</div><div class="alts" id="alts"></div></div>';
- html+=charts(data,units,idx);html+="<h3>"+(view==="m15"?"Every 15 minutes":"Hourly")+" · "+dayLabel(date)+" · from "+t12(date+"T"+time)+" for "+hours+"h</h3><div class='tools'><button type='button' class='alt' id='expAll'>Expand all details</button></div><div class='grid'>"+(idx.length?idx.map(i=>slotCard(data,units,i)).join(""):"<p>No data for that time.</p>")+"</div>";
+ html+=charts(data,units,idx,mins,P);html+="<h3>"+(view==="m15"?"Every 15 minutes":"Hourly")+" · "+dayLabel(date)+" · from "+t12(date+"T"+time)+" · "+durLabel()+"</h3><div class='tools'><button type='button' class='alt' id='expAll'>Expand all details</button></div><div class='grid'>"+(idx.length?idx.map((i,j)=>slotCard(data,units,i,perLabel(mins[j],P))).join(""):"<p>No data for that time.</p>")+"</div>";
  $("out").innerHTML=html;
 }
 let alts=[],demoGeo=false;
 async function run(place){
- const date=$("date").value,time=$("time").value,hours=+$("dur").value,view=$("view").value;
+ const date=$("date").value,time=$("time").value,hours=durHours(),view=$("view").value;
  status("Loading weather…");
  try{
   const res=await getWeather(place,date,time,hours,view,demoGeo);
-  render(place,res.wx,date,time,hours,view);mode(res.demo);status("");
+  render(place,res.wx,date,time,hours,view);mode(res.demo);status("");usedPlace=place;
   const box=$("alts");
   alts.filter(a=>a.id!==place.id).forEach(a=>{const b=document.createElement("button");b.type="button";b.className="alt";b.textContent=[a.name,a.admin1,a.country_code].filter(Boolean).join(", ");b.onclick=()=>run(a);box.appendChild(b)});
   if(box.children.length)box.insertAdjacentHTML("afterbegin",'<span class="meta">Not the right place?</span>');
@@ -307,7 +323,7 @@ function drawPic(){
 }
 async function loadBitmap(blob){
  try{
-  pic=await createImageBitmap(blob);stopAnim();marks=[];processed=false;
+  pic=await createImageBitmap(blob);curBlob=blob;stopAnim();marks=[];processed=false;
   $("hint").hidden=true;$("result").hidden=true;pst("");$("picBox").hidden=false;drawPic();
  }catch(e){pst("Could not read that image. Try a PNG or JPG.",1)}
 }
@@ -383,14 +399,14 @@ async function drawDiagram(o){
 }
 async function processPitch(){
  if(!pic||marks.length<2){pst("Upload a photo and mark both goal ends first.",1);return}
- const date=$("date").value,time=$("time").value,hours=+$("dur").value;
+ const date=$("date").value,time=$("time").value,hours=durHours();
  pst("Fetching weather…");
  try{
   const g=await resolvePlace();
   if(!g.list.length)throw new Error("No location found. Check the Location box above.");
-  const res=await getWeather(g.list[0],date,time,hours,"hourly",g.demo);mode(res.demo);
-  const h=res.wx.hourly,sm=+time.slice(0,2)*60+ +time.slice(3,5),t0=Date.parse(date+"T00:00:00Z"),idx=[];
-  h.time.forEach((t,i)=>{const m=(Date.parse(t+":00Z")-t0)/60000;if(m>=sm&&m<=sm+hours*60)idx.push(i)});
+  const res=await getWeather(g.list[0],date,time,hours,"hourly",g.demo);mode(res.demo);usedPlace=g.list[0];
+  const h=res.wx.hourly,sm=+time.slice(0,2)*60+ +time.slice(3,5),t0=Date.parse(date+"T00:00:00Z"),idx=[],P=periods(sm);
+  h.time.forEach((t,i)=>{const m=(Date.parse(t+":00Z")-t0)/60000;if(inWin(m,P))idx.push(i)});
   if(!idx.length)throw new Error("No wind data for that time.");
   let vE=0,vN=0,sp=0,gu=0;
   idx.forEach(i=>{const s=h.wind_speed_10m[i],t=(h.wind_direction_10m[i]+180)*Math.PI/180;vE+=s*Math.sin(t);vN+=s*Math.cos(t);sp+=s;gu=Math.max(gu,h.wind_gusts_10m[i])});
@@ -403,7 +419,7 @@ async function processPitch(){
   const dom=Math.abs(across)>1.5*Math.abs(along)?"Mostly a crosswind.":Math.abs(along)>1.5*Math.abs(across)?"Mostly a wind along the pitch.":"A mix of crosswind and wind along the pitch.";
   const L=[
    "Pitch bearing "+Math.round(b)+"° ("+la+" end to "+lb+" end, pointing "+cp16(b)+"). Measured from your two goal marks, assuming north is at the top of your photo.",
-   "Wind on "+dayLabel(date)+" from "+cp16((w+180)%360)+" at "+f(sp)+" "+u+" (gusts up to "+f(gu)+"), averaged over "+t12(h.time[idx[0]])+" to "+t12(h.time[idx[idx.length-1]])+". Open-Meteo gives the direction the wind comes from, so it is flipped: blowing towards "+cp16(w)+" ("+Math.round(w)+"°).",
+   "Wind on "+dayLabel(date)+" from "+cp16((w+180)%360)+" at "+f(sp)+" "+u+" (gusts up to "+f(gu)+"), averaged over "+t12(h.time[idx[0]])+" to "+t12(h.time[idx[idx.length-1]])+(durInfo().kind==="std"?"":" (playing time only, not the breaks)")+". Open-Meteo gives the direction the wind comes from, so it is flipped: blowing towards "+cp16(w)+" ("+Math.round(w)+"°).",
    "Along the pitch: "+f(Math.abs(along))+" "+u+" from the "+(along>=0?la:lb)+" end towards the "+(along>=0?lb:la)+" end. Across the pitch: "+f(Math.abs(across))+" "+u+" towards the "+(across>=0?names.bottom:names.top)+". "+dom+" This comes from splitting the wind direction against the pitch bearing."
   ];
   sides.forEach(sd=>{
@@ -426,43 +442,11 @@ document.querySelectorAll("#form input,#form select,#pitchPanel input,#pitchPane
 /* charts */
 const CH=[["Temperature",[["temperature_2m","Temperature","#ff7a3d"],["apparent_temperature","Feels like","#f2c230"]],"line"],["Humidity & cloud",[["relative_humidity_2m","Humidity","#4aa3ff"],["cloud_cover","Cloud cover","#9fb0c2"]],"line"],["Precipitation",[["precipitation","Precipitation","#4aa3ff"]],"bar"],["Rain chance",[["precipitation_probability","Rain chance","#34d27b"]],"line"],["Wind",[["wind_speed_10m","Wind","#34d27b"],["wind_gusts_10m","Gusts","#ff6b5e"]],"line"],["UV index",[["uv_index","UV index","#e0b13a"]],"bar"],["Surface pressure",[["surface_pressure","Pressure","#a78bfa"]],"line"]];
 const tshort=s=>{const h=+s.slice(11,13),m=s.slice(14,16);return(h%12||12)+(m==="00"?"":":"+m)+(h<12?"a":"p")};
-function chartSvg(title,defs,type,h,u,idx){
- const ds=defs.filter(d=>h[d[0]]),all=[];
- ds.forEach(d=>idx.forEach(i=>{const v=h[d[0]][i];if(v!==null&&v!==undefined)all.push(v)}));
- if(!all.length)return"";
- const W=420,H=200,L=46,R=14,T=12,B=28,n=idx.length;
- let mn=Math.min(...all),mx=Math.max(...all);if(type==="bar")mn=Math.min(0,mn);
- if(mn===mx){mn-=1;mx+=1}
- const pad=(mx-mn)*.12;if(type!=="bar")mn-=pad;mx+=pad;
- const X=j=>L+(n===1?(W-L-R)/2:j*(W-L-R)/(n-1)),Y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn));
- const fm=v=>String(Math.abs(v)>=100?Math.round(v):Math.round(v*10)/10);
- let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'">';
- for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4,y=Y(v);s+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end">'+fm(v)+'</text>'}
- const step=Math.ceil(n/6);
- idx.forEach((i,j)=>{if(j%step===0)s+='<text x="'+X(j)+'" y="'+(H-8)+'" text-anchor="middle">'+tshort(h.time[i])+'</text>'});
- ds.forEach(d=>{
-  const k=d[0],col=d[2],un=u[k]||"";
-  if(type==="bar"){
-   const bw=Math.max(3,(W-L-R)/Math.max(n,1)*.6);
-   idx.forEach((i,j)=>{const v=h[k][i];if(v===null||v===undefined)return;const y=Y(Math.max(v,0)),y0=Y(0);s+='<rect x="'+(X(j)-bw/2)+'" y="'+y+'" width="'+bw+'" height="'+Math.max(1,y0-y)+'" rx="2" fill="'+col+'"><title>'+t12(h.time[i])+': '+fm(v)+' '+un+'</title></rect>'});
-  }else{
-   let p="";idx.forEach((i,j)=>{const v=h[k][i];if(v!==null&&v!==undefined)p+=(p?"L":"M")+X(j)+" "+Y(v)});
-   s+='<path d="'+p+'" fill="none" stroke="'+col+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
-   if(n<=16)idx.forEach((i,j)=>{const v=h[k][i];if(v!==null&&v!==undefined)s+='<circle cx="'+X(j)+'" cy="'+Y(v)+'" r="3.5" fill="'+col+'"><title>'+t12(h.time[i])+': '+fm(v)+' '+un+'</title></circle>'});
-  }
- });
- const un=u[ds[0][0]]||"";
- return '<div class="chart"><h4>'+title+(un?' ('+un+')':'')+'</h4><div class="lg">'+ds.map(d=>'<span><i style="background:'+d[2]+'"></i>'+d[1]+'</span>').join("")+'</div>'+s+'</svg></div>';
-}
-function charts(h,u,idx){
- if(!idx.length)return"";
- return "<h3>Trend from the selected time</h3><div class='charts'>"+CH.map(c=>chartSvg(c[0],c[1],c[2],h,u,idx)).join("")+"</div>";
-}
 const tagHtml=(k,v)=>{const rt=R[base(k)]&&v!==null&&v!==undefined?R[base(k)](v):null;return rt?'<span class="tag '+rt[1]+'">'+rt[0]+'</span>':""};
-function slotCard(h,u,i){
+function slotCard(h,u,i,lab){
  const day=h.is_day?h.is_day[i]:1,c=h.weather_code[i];
  const T=(k,l,x)=>h[k]?'<div class="tile"><span>'+l+'</span><b>'+fmt(k,h[k][i],u[k])+'</b>'+tagHtml(k,h[k][i])+(x||"")+'</div>':"";
- let s='<div class="card"><h4><span>'+t12(h.time[i])+'</span><span>'+icon(c,day)+' '+(WMO[c]||"")+'</span></h4><div class="tiles">'
+ let s='<div class="card"><h4><span>'+t12(h.time[i])+(lab?' <small class="per">'+lab+'</small>':'')+'</span><span>'+icon(c,day)+' '+(WMO[c]||"")+'</span></h4><div class="tiles">'
   +T("temperature_2m","Temperature")+T("apparent_temperature","Feels like")
   +T(h.precipitation_probability?"precipitation_probability":"precipitation","Rain")
   +T("wind_speed_10m","Wind",h.wind_direction_10m?'<small>from '+CP[Math.round(h.wind_direction_10m[i]/22.5)%16]+'</small>':"")+'</div>';
@@ -569,6 +553,137 @@ const busy=async fn=>{const bs=document.querySelectorAll("#result button");bs.fo
 $("dl").onclick=()=>staticImage(bl=>{saveBlob(bl,fname("png"));pst("PNG saved. Use it in a PDF or pre-match report.")});
 $("gif").onclick=()=>busy(makeGif);
 $("vid").onclick=()=>busy(makeVideo);
+/* match durations */
+function durInfo(){const v=$("dur").value;return v==="m90"?{kind:"m90",span:105}:v==="m120"?{kind:"m120",span:145}:{kind:"std",span:+v*60}}
+function durHours(){return durInfo().span/60}
+function durLabel(){const d=durInfo();return d.kind==="m90"?"90-minute match (2×45, 15 min half time)":d.kind==="m120"?"120-minute match (90 + extra time)":"for "+d.span/60+"h"}
+function periods(sm){
+ const d=durInfo();
+ if(d.kind==="std")return[{n:"",k:"play",s:sm,e:sm+d.span,c:"",lb:"",sh:""}];
+ const P=[{n:"1st half",k:"play",s:0,e:45,c:"rgba(52,210,123,.16)",lb:"Kick-off",sh:"KO"},{n:"Half time",k:"break",s:45,e:60,c:"rgba(242,194,48,.22)",lb:"Half time",sh:"HT"},{n:"2nd half",k:"play",s:60,e:105,c:"rgba(74,163,255,.16)",lb:"2nd half",sh:"2nd"}];
+ if(d.kind==="m120")P.push({n:"Break before extra time",k:"break",s:105,e:110,c:"rgba(242,194,48,.14)",lb:"Break",sh:""},{n:"Extra time 1st half",k:"play",s:110,e:125,c:"rgba(167,139,250,.20)",lb:"Extra time",sh:"ET1"},{n:"Extra time break",k:"break",s:125,e:130,c:"rgba(242,194,48,.14)",lb:"Break",sh:""},{n:"Extra time 2nd half",k:"play",s:130,e:145,c:"rgba(255,138,61,.20)",lb:"ET 2nd half",sh:"ET2"});
+ return P.map(p=>Object.assign({},p,{s:p.s+sm,e:p.e+sm}));
+}
+const inWin=(m,P)=>P.some(p=>p.k==="play"&&m>=p.s&&m<=p.e);
+const perLabel=(m,P)=>P.length>1?((P.find(p=>p.k==="play"&&m>=p.s&&m<=p.e)||{}).n||""):"";
+/* charts with period bands and rating bands */
+const BANDC={b:"74,163,255",g:"52,210,123",y:"242,194,48",r:"255,92,80"};
+function mshort(m){const h=Math.floor(m/60)%24,mm=m%60;return(h%12||12)+(mm?":"+pad(mm):"")+(h<12?"a":"p")}
+function chartSvg(title,defs,type,h,u,idx,mins,P){
+ const ds=defs.filter(d=>h[d[0]]),all=[];
+ ds.forEach(d=>idx.forEach(i=>{const v=h[d[0]][i];if(v!==null&&v!==undefined)all.push(v)}));
+ if(!all.length)return"";
+ const W=420,H=220,L=46,RM=14,T=34,B=28,n=idx.length,m0=P[0].s,m1=P[P.length-1].e;
+ let mn=Math.min(...all),mx=Math.max(...all);if(type==="bar")mn=Math.min(0,mn);
+ if(mn===mx){mn-=1;mx+=1}
+ const pd=(mx-mn)*.12;if(type!=="bar")mn-=pd;mx+=pd;
+ const X=m=>L+(m-m0)/(m1-m0)*(W-L-RM),Y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn));
+ const fm=v=>String(Math.abs(v)>=100?Math.round(v):Math.round(v*10)/10);
+ let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'">';
+ const rf=R[base(ds[0][0])];
+ if(rf){
+  const N=120,half=(mx-mn)/(2*N),segs=[];
+  for(let k=0;k<=N;k++){const v=mn+(mx-mn)*k/N,r=rf(v),pv=segs[segs.length-1];if(!pv||pv.l!==r[0])segs.push({l:r[0],c:r[1],a:k===0?mn:v-half})}
+  segs.forEach((g,i)=>{
+   g.b=i<segs.length-1?segs[i+1].a:mx;const y1=Y(g.b),ht=Y(g.a)-y1;
+   s+='<rect x="'+L+'" y="'+y1+'" width="'+(W-L-RM)+'" height="'+ht+'" fill="rgba('+BANDC[g.c]+',.11)"/>';
+   if(ht>=13)s+='<text x="'+(W-RM-4)+'" y="'+(y1+ht/2+3)+'" text-anchor="end" style="fill:rgb('+BANDC[g.c]+')">'+g.l+'</text>';
+  });
+ }
+ if(P.length>1)P.forEach(p=>{
+  const x1=X(p.s),w=X(p.e)-x1;
+  s+='<rect x="'+x1+'" y="'+T+'" width="'+w+'" height="'+(H-T-B)+'" fill="'+p.c+'"><title>'+p.n+' '+mshort(p.s)+' to '+mshort(p.e)+'</title></rect>';
+  const t1=w>=70?p.lb:w>=24?p.sh:"";
+  if(t1)s+='<text x="'+(x1+w/2)+'" y="'+(T-18)+'" text-anchor="middle" style="font-weight:700">'+t1+'</text>';
+  if(t1&&p.k==="play")s+='<text x="'+(x1+w/2)+'" y="'+(T-7)+'" text-anchor="middle">'+mshort(p.s)+'</text>';
+ });
+ for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4,y=Y(v);s+='<line class="gl" x1="'+L+'" x2="'+(W-RM)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end">'+fm(v)+'</text>'}
+ const step=Math.ceil(n/6);
+ idx.forEach((i,j)=>{if(j%step===0)s+='<text x="'+X(mins[j])+'" y="'+(H-8)+'" text-anchor="middle">'+mshort(mins[j])+'</text>'});
+ const pi=mins.map(m=>P.findIndex(p=>p.k==="play"&&m>=p.s&&m<=p.e));
+ const gaps=mins.length>1?mins.slice(1).map((m,j)=>m-mins[j]).filter(d=>d>0):[];
+ const stepM=gaps.length?Math.min(...gaps):60;
+ ds.forEach(d=>{
+  const k=d[0],col=d[2],un=u[k]||"";
+  if(type==="bar"){
+   const bw=Math.max(3,(W-L-RM)*stepM/(m1-m0)*.6);
+   idx.forEach((i,j)=>{const v=h[k][i];if(v===null||v===undefined)return;const y=Y(Math.max(v,0)),y0=Y(0);s+='<rect x="'+(X(mins[j])-bw/2)+'" y="'+y+'" width="'+bw+'" height="'+Math.max(1,y0-y)+'" rx="2" fill="'+col+'"><title>'+t12(h.time[i])+': '+fm(v)+' '+un+'</title></rect>'});
+  }else{
+   let p="";idx.forEach((i,j)=>{const v=h[k][i];if(v!==null&&v!==undefined)p+=((p&&pi[j]===pi[j-1])?"L":"M")+X(mins[j])+" "+Y(v)});
+   s+='<path d="'+p+'" fill="none" stroke="'+col+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+   if(n<=16)idx.forEach((i,j)=>{const v=h[k][i];if(v!==null&&v!==undefined)s+='<circle cx="'+X(mins[j])+'" cy="'+Y(v)+'" r="3.5" fill="'+col+'"><title>'+t12(h.time[i])+': '+fm(v)+' '+un+'</title></circle>'});
+  }
+ });
+ const un=u[ds[0][0]]||"";
+ return '<div class="chart"><h4>'+title+(un?' ('+un+')':'')+'</h4><div class="lg">'+ds.map(d=>'<span><i style="background:'+d[2]+'"></i>'+d[1]+'</span>').join("")+'</div>'+s+'</svg></div>';
+}
+function charts(h,u,idx,mins,P){
+ if(!idx.length)return"";
+ return "<h3>Trend from the selected time</h3><div class='charts'>"+CH.map(c=>chartSvg(c[0],c[1],c[2],h,u,idx,mins,P)).join("")+"</div>";
+}
+/* saved grounds */
+let curBlob=null,usedPlace=null,gList=[];
+const GDB=()=>new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error("no storage"));const r=indexedDB.open("pitchGrounds",1);r.onupgradeneeded=()=>r.result.createObjectStore("g",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function gTx(mode,fn){const db=await GDB();return new Promise((res,rej)=>{const t=db.transaction("g",mode),r=fn(t.objectStore("g"));t.oncomplete=()=>res(r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const gAll=async()=>{try{return(await gTx("readonly",s=>s.getAll()))||[]}catch(e){return null}};
+const gPut=g=>gTx("readwrite",s=>s.put(g));
+const gDel=id=>gTx("readwrite",s=>s.delete(id));
+function gmsg(m,e){const n=$("gmsg");n.textContent=m;n.style.color=e?"var(--r)":""}
+async function showGrounds(){
+ const all=await gAll(),ul=$("gsug"),q=$("gname").value.trim().toLowerCase();
+ if(all===null){ul.hidden=true;gmsg("Saving grounds isn't available in this browser mode (for example private browsing).",1);return}
+ gList=all.sort((a,b)=>(b.last||0)-(a.last||0));
+ const m=gList.filter(g=>g.name.toLowerCase().includes(q));
+ ul.innerHTML="";
+ if(!m.length){
+  const li=document.createElement("li");li.className="hd";
+  li.textContent=gList.length&&q?"No saved ground called “"+$("gname").value.trim()+"”. Add its photo below, mark the goals, then press Save this ground.":"No saved grounds yet. Add a photo below, mark the goals, name the ground, then press Save this ground.";
+  ul.appendChild(li);ul.hidden=false;return;
+ }
+ m.forEach(g=>{
+  const li=document.createElement("li"),b=document.createElement("b"),sm=document.createElement("small"),x=document.createElement("button");
+  li.className="g";b.textContent=g.name;sm.textContent=(g.place?lbl(g.place)+" · ":"")+"last used "+new Date(g.last||g.saved).toLocaleDateString("en-AU");
+  x.type="button";x.textContent="×";x.className="gx";x.title="Delete this saved ground";
+  li.append(b,sm,x);
+  li.addEventListener("mousedown",ev=>{
+   ev.preventDefault();
+   if(ev.target===x){
+    if(x.dataset.sure){gDel(g.id).then(()=>{gmsg("Deleted “"+g.name+"”.");showGrounds()})}
+    else{x.dataset.sure="1";x.textContent="Delete?";x.classList.add("sure")}
+    return;
+   }
+   useGround(g);
+  });
+  ul.appendChild(li);
+ });
+ ul.hidden=false;
+}
+async function useGround(g){
+ $("gsug").hidden=true;$("gname").value=g.name;
+ await loadBitmap(g.blob);
+ marks=g.marks.map(m=>({x:m.x,y:m.y}));drawPic();
+ const r=document.querySelector("input[name=bench][value="+(g.bench||"one")+"]");if(r){r.checked=true;benchUI()}
+ if(g.side)$("side").value=g.side;
+ $("la").value=g.la||"Goal A";$("lb").value=g.lb||"Goal B";
+ if(g.place){chosen=Object.assign({label:lbl(g.place)},g.place);$("loc").value=chosen.label}
+ g.last=Date.now();try{await gPut(g)}catch(e){}
+ gmsg("Loaded “"+g.name+"”"+(g.place?" and its location":"")+". Check the date and time above, then press Process.");
+}
+async function saveGround(){
+ const name=$("gname").value.trim();
+ if(!name){gmsg("Type a ground name first.",1);return}
+ if(!pic||marks.length<2||!curBlob){gmsg("Add the photo and mark both goal ends first.",1);return}
+ const all=await gAll();if(all===null){gmsg("Saving isn't available in this browser mode.",1);return}
+ const ex=all.find(g=>g.name.toLowerCase()===name.toLowerCase()),pl=chosen&&chosen.label===$("loc").value.trim()?chosen:usedPlace;
+ const rec={id:ex?ex.id:(window.crypto&&crypto.randomUUID?crypto.randomUUID():"g"+Date.now()),name,blob:curBlob,marks:marks.map(m=>({x:m.x,y:m.y})),bench:document.querySelector("input[name=bench]:checked").value,side:$("side").value,la:$("la").value,lb:$("lb").value,place:pl?{id:pl.id,name:pl.name,admin1:pl.admin1,country:pl.country,latitude:pl.latitude,longitude:pl.longitude}:null,saved:ex?ex.saved:Date.now(),last:Date.now()};
+ try{await gPut(rec);gmsg((ex?"Updated “":"Saved “")+name+"”. Next time, just search it in the Ground box.")}catch(e){gmsg("Couldn't save: "+((e&&e.message)||"storage error"),1)}
+}
+$("gname").addEventListener("focus",showGrounds);
+$("gname").addEventListener("input",showGrounds);
+$("gname").addEventListener("blur",()=>{$("gsug").hidden=true});
+$("gname").addEventListener("keydown",e=>{if(e.key==="Escape")$("gsug").hidden=true});
+$("gsave").onclick=saveGround;
+gAll().then(a=>{if(a&&a.length)gmsg(a.length+" saved ground"+(a.length>1?"s":"")+". Click the box to pick one.")});
 window.addEventListener("error",e=>pst("Something went wrong: "+e.message,1));
 </script>
 </body>
