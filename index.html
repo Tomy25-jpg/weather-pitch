@@ -260,7 +260,7 @@ const n=new Date();$("date").value=n.getFullYear()+"-"+pad(n.getMonth()+1)+"-"+p
 const N8=["North","North-east","East","South-east","South","South-west","West","North-west"];
 const UN={"km/h":1,"m/s":1/3.6,"knots":1/1.852,"mph":1/1.609344};
 const b64Blob=(s,t)=>{const bin=atob(s),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:t})};
-const pitchP=createImageBitmap(b64Blob(PITCH_B64,"image/png"));pitchP.catch(()=>{});
+const pitchP=(async()=>createImageBitmap(b64Blob(PITCH_B64,"image/png")))();pitchP.catch(()=>{});
 let pic=null,marks=[],processed=false;
 const bearingAB=()=>(Math.atan2(marks[1].x-marks[0].x,-(marks[1].y-marks[0].y))*180/Math.PI+360)%360;
 const sideDir={top:b=>(b+270)%360,bottom:b=>(b+90)%360};
@@ -301,6 +301,10 @@ $("loc").addEventListener("input",()=>{
  sugT=setTimeout(async()=>{lastList=await suggest(q);if($("loc").value.trim()===q)showSug(lastList)},280);
 });
 $("loc").addEventListener("blur",()=>{$("sug").hidden=true});
+$("loc").addEventListener("focus",async()=>{
+ const q=$("loc").value.trim();if(q.length<2)return;
+ lastList=await suggest(q);if($("loc").value.trim()===q)showSug(lastList);
+});
 $("loc").addEventListener("keydown",e=>{if(e.key==="Escape")$("sug").hidden=true});
 async function resolvePlace(){
  const t=$("loc").value.trim();
