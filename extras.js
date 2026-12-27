@@ -146,7 +146,6 @@ gAll().then(() => {
   gmsg(n + " saved ground" + (n === 1 ? "" : "s") +
     ". Click the box to pick one.");
 });
-}
 async function pickShared(g) {
   $("gsug").hidden = true;
   box.value = g.name;
