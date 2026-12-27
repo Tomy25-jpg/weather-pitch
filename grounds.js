@@ -20,4 +20,30 @@ window.SHARED_GROUNDS = [
     "labelA": "Goal A",
     "labelB": "Goal B"
   },
+  {
+  "name": "Central Coast Stadium",
+  "location": {
+    "name": "Gosford",
+    "admin1": "New South Wales",
+    "country": "Australia",
+    "timezone": "Australia/Sydney",
+    "latitude": -33.4244,
+    "longitude": 151.344
+  },
+  "image": "grounds/central-coast-stadium.png",
+  "marks": [
+    [
+      0.5452,
+      0.1689
+    ],
+    [
+      0.4456,
+      0.8256
+    ]
+  ],
+  "bench": "one",
+  "side": "bottom",
+  "labelA": "Goal A",
+  "labelB": "Goal B"
+},
 ];
