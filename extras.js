@@ -133,15 +133,19 @@ function addItem(title, sub, pick) {
 }
 async function listGrounds() {
   const q = box.value.trim().toLowerCase();
-  const local = (await gAll()) || [];
-  const match = g => g.name.toLowerCase().includes(q);
   $("gsug").innerHTML = "";
-  (window.SHARED_GROUNDS || []).filter(match).forEach(g =>
-    addItem(g.name, lbl(g.location) + " · all devices",
-      () => pickShared(g)));
-  local.filter(match).forEach(g =>
-    addItem(g.name, "this device only", () => useGround(g)));
+  (window.SHARED_GROUNDS || [])
+    .filter(g => g.name.toLowerCase().includes(q))
+    .forEach(g =>
+      addItem(g.name, lbl(g.location),
+        () => pickShared(g)));
   $("gsug").hidden = !$("gsug").children.length;
+}
+gAll().then(() => {
+  const n = (window.SHARED_GROUNDS || []).length;
+  gmsg(n + " saved ground" + (n === 1 ? "" : "s") +
+    ". Click the box to pick one.");
+});
 }
 async function pickShared(g) {
   $("gsug").hidden = true;
