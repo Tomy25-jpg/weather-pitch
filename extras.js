@@ -370,3 +370,66 @@ makeGif = async () => {
     { type: "image/gif" }), fname("gif"));
   pst("GIF saved. It loops through the whole match.");
 };
+
+/* 9. Rain chart scaled to the interval length */
+const baseChart = chartSvg;
+chartSvg = (...a) => {
+  const [, defs, , h, , idx, mins] = a;
+  if (defs[0][0] !== "precipitation") return baseChart(...a);
+  const gaps = mins.slice(1).map((m, j) => m - mins[j]);
+  const step = gaps.length ? Math.min(...gaps) : 60;
+  const per = step === 60 ? "hour" : step + " min";
+  const k = step / 60;
+  const mm = v => String(Math.round(v * 10) / 10);
+  const [light, mod, heavy] = [2.5 * k, 7.6 * k, 50 * k];
+  const word = v => v <= 0 ? "No rain" : v < light ? "Light rain" :
+    v < mod ? "Moderate rain" : v < heavy ? "Heavy rain" :
+    "Bucketing down";
+  R.precipitation = v => [word(v), v <= 0 ? "g" :
+    v < light ? "b" : v < mod ? "y" : "r"];
+  const vals = idx.map(i => h.precipitation[i] || 0);
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const total = vals.reduce((s, v) => s + v, 0);
+  const top = Math.max(10 * k, hi * 1.15);
+  const W = 420, H = 240, L = 36, T = 16, B = 26, PW = W - L - 8;
+  const Y = v => T + (H - T - B) * (1 - v / top);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '">';
+  [[0, light, "Light", "74,163,255"],
+   [light, mod, "Moderate", "242,194,48"],
+   [mod, heavy, "Heavy", "255,92,80"],
+   [heavy, top, "Bucketing down", "190,70,220"]
+  ].forEach(([from, to, name, c]) => {
+    if (from >= top) return;
+    const end = Math.min(to, top), y = Y(end), ht = Y(from) - y;
+    s += '<rect x="' + L + '" y="' + y + '" width="' + PW +
+      '" height="' + ht + '" fill="rgba(' + c + ',.14)"/>';
+    s += '<text x="' + (L - 4) + '" y="' + (Y(from) + 3) +
+      '" text-anchor="end">' + mm(from) + '</text>';
+  });
+  const slot = PW / vals.length, every = Math.ceil(vals.length / 6);
+  vals.forEach((v, j) => {
+    const x = L + slot * (j + 0.5), bw = Math.min(34, slot * 0.6);
+    if (v > 0) s += '<rect x="' + (x - bw / 2) + '" y="' + Y(v) +
+      '" width="' + bw + '" height="' + Math.max(2, Y(0) - Y(v)) +
+      '" rx="2" fill="#4aa3ff"/>';
+    if (v > 0 && vals.length <= 12) s += '<text x="' + x + '" y="' +
+      (Y(v) - 4) + '" text-anchor="middle" style="font-weight:700">' +
+      mm(v) + '</text>';
+    if (j % every === 0) s += '<text x="' + x + '" y="' + (H - 8) +
+      '" text-anchor="middle">' + mshort(mins[j]) + '</text>';
+  });
+  if (!hi) s += '<text x="' + (L + PW / 2) + '" y="' + (H / 2) +
+    '" text-anchor="middle" style="font-size:18px;font-weight:700">' +
+    'N/A: no rain expected</text>';
+  return '<div class="chart"><h4>Rain: ' + word(hi) +
+    ' (mm every ' + per + ')</h4><div class="lg">Range ' + mm(lo) +
+    ' to ' + mm(hi) + ' mm · Match total ' + mm(total) +
+    ' mm</div><div class="lg">' + [
+      ["74,163,255", "Light under " + mm(light)],
+      ["242,194,48", "Moderate " + mm(light) + "–" + mm(mod)],
+      ["255,92,80", "Heavy " + mm(mod) + "–" + mm(heavy)],
+      ["190,70,220", "Bucketing down " + mm(heavy) + "+"]
+    ].map(([c, t]) => '<span><i style="background:rgb(' + c +
+      ')"></i>' + t + ' mm</span>').join("") +
+    '</div>' + s + '</svg></div>';
+};
