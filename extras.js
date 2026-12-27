@@ -228,3 +228,145 @@ $("gsave").onclick = async () => {
   out.select();
   gmsg("Photo downloaded. Copy the text below into grounds.js.");
 };
+
+/* 7. Play the wind through every interval of the match */
+let last = null, scenes = [], at = 0, stepMs = 2000, timer = 0;
+const getAndKeep = getWeather;
+getWeather = async (...a) => {
+  const r = await getAndKeep(...a);
+  last = { wx: r.wx, date: a[1], time: a[2] };
+  return r;
+};
+function showScene(n) {
+  at = n;
+  A.base = scenes[n].base;
+  A.o = scenes[n].o;
+  renderFrame(0);
+}
+function play() {
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (A.on) showScene((at + 1) % scenes.length);
+  }, stepMs);
+}
+const drawOne = drawDiagram;
+drawDiagram = async avg => {
+  clearInterval(timer);
+  const d = last.wx.minutely_15 || last.wx.hourly;
+  const sm = +last.time.slice(0, 2) * 60 + +last.time.slice(3, 5);
+  const t0 = Date.parse(last.date + "T00:00:00Z");
+  const P = periods(sm), rows = [];
+  d.time.forEach((t, i) => {
+    const m = (Date.parse(t + ":00Z") - t0) / 60000;
+    if (inWin(m, P)) rows.push({ i, m });
+  });
+  const unit = v => String(Math.round(v * UN[avg.u] * 10) / 10);
+  const list = [];
+  for (const [n, row] of rows.entries()) {
+    const sp = d.wind_speed_10m[row.i];
+    const from = d.wind_direction_10m[row.i];
+    const o = {
+      both: avg.both, u: avg.u, nang: avg.nang, sp,
+      ws: (from + 180 + avg.nang + 720) % 360, fs: unit(sp)
+    };
+    await drawOne(o);
+    const x = A.base.getContext("2d"), W = A.base.width;
+    x.fillStyle = BG;
+    x.fillRect(0, 126, W, 54);
+    x.fillStyle = "#fff";
+    x.textAlign = "center";
+    x.font = "bold 32px system-ui";
+    const half = perLabel(row.m, P);
+    x.fillText(t12(d.time[row.i]) + (half ? " · " + half : "") +
+      " · Wind " + o.fs + " " + o.u + " from " + cp16(from) +
+      " (gusts " + unit(d.wind_gusts_10m[row.i]) + ")" +
+      " · Arrows show where it blows", W / 2, 154, W - 80);
+    const seg = (W - 80) / rows.length;
+    rows.forEach((_, k) => {
+      x.fillStyle = k <= n ? "#4cc27a" : "#3a4a40";
+      x.fillRect(40 + k * seg, 166, seg - 6, 8);
+    });
+    list.push({ base: A.base, o });
+  }
+  stopAnim();
+  scenes = list;
+  A.parts = Array.from({ length: 26 }, () => {
+    const p = {};
+    spawn(scenes[0].o, p);
+    p.age = Math.random() * p.life;
+    return p;
+  });
+  showScene(0);
+  A.on = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  A.last = 0;
+  $("anim").textContent = A.on ? "Pause animation" : "Play animation";
+  if (A.on) A.raf = requestAnimationFrame(tick);
+  play();
+};
+
+/* 8. Video and GIF cover every interval */
+const baseVideo = makeVideo;
+makeVideo = async () => {
+  stepMs = 8000 / scenes.length;
+  showScene(0);
+  play();
+  await baseVideo();
+  stepMs = 2000;
+  play();
+};
+makeGif = async () => {
+  const sc = 0.5, N = 10, L = 2.8;
+  const w = Math.round(scenes[0].base.width * sc);
+  const h = Math.round(scenes[0].base.height * sc);
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const x = cv.getContext("2d", { willReadFrequently: true });
+  const pal = new Uint8Array(768);
+  pal.set([26, 26, 26], 0);
+  for (let i = 0; i < 216; i++) {
+    pal[3 + i * 3] = (i / 36 | 0) * 51;
+    pal[4 + i * 3] = ((i / 6 | 0) % 6) * 51;
+    pal[5 + i * 3] = (i % 6) * 51;
+  }
+  const parts = Array.from({ length: 26 }, () => ({
+    x: Math.random() * 1728, y: Math.random() * 962,
+    ph: Math.random()
+  }));
+  const frames = [];
+  for (const [s, { base, o }] of scenes.entries()) {
+    pst("Creating GIF… " + (s + 1) + " of " + scenes.length);
+    await new Promise(r => setTimeout(r));
+    const a = o.ws * Math.PI / 180, v = pxs(o);
+    const [len, t] = arrowSize(o.sp);
+    for (let f = 0; f < N; f++) {
+      x.drawImage(base, 0, 0, w, h);
+      x.save();
+      x.scale(sc, sc);
+      x.beginPath();
+      x.rect(96, 8 + o.oy, 1728, 962);
+      x.clip();
+      if (o.sp >= 1) parts.forEach(p => {
+        const age = ((s * N + f) * 0.1 + p.ph * L) % L;
+        x.globalAlpha = 0.9 * Math.sin(Math.PI * age / L);
+        wArrow(x, 96 + p.x + Math.sin(a) * v * age,
+          8 + o.oy + p.y - Math.cos(a) * v * age,
+          o.ws, len, t, o.col);
+      });
+      x.restore();
+      const d = x.getImageData(0, 0, w, h).data;
+      const px = new Uint8Array(w * h);
+      for (let i = 0, j = 0; i < px.length; i++, j += 4) {
+        const r = d[j], g = d[j + 1], b = d[j + 2];
+        const bg = Math.abs(r - 26) < 14 &&
+          Math.abs(g - 26) < 14 && Math.abs(b - 26) < 14;
+        px[i] = bg ? 0 : 1 + ((r + 25) / 51 | 0) * 36 +
+          ((g + 25) / 51 | 0) * 6 + ((b + 25) / 51 | 0);
+      }
+      frames.push(px);
+    }
+  }
+  saveBlob(new Blob([gifBytes(frames, w, h, 10, pal)],
+    { type: "image/gif" }), fname("gif"));
+  pst("GIF saved. It loops through the whole match.");
+};
