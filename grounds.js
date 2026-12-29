@@ -46,4 +46,30 @@ window.SHARED_GROUNDS = [
   "labelA": "Goal A",
   "labelB": "Goal B"
 },
+{
+  "name": "Melbourne Rectangular Stadium",
+  "location": {
+    "name": "Melbourne",
+    "admin1": "Victoria",
+    "country": "Australia",
+    "timezone": "Australia/Melbourne",
+    "latitude": -37.814,
+    "longitude": 144.96332
+  },
+  "image": "grounds/melbourne-rectangular-stadium.png",
+  "marks": [
+    [
+      0.5226,
+      0.405
+    ],
+    [
+      0.4516,
+      0.6467
+    ]
+  ],
+  "bench": "one",
+  "side": "bottom",
+  "labelA": "Goal A",
+  "labelB": "Goal B"
+},
 ];
